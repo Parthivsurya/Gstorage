@@ -21,8 +21,28 @@ class PendingChunks:
     def reset_if_changed(self, local_path: str, size_bytes: int, mtime_ns: int) -> None:
         """Drop staged chunks for a path if the file changed since they were made.
 
-        Their Drive files become orphans, which reconcile's cleanup removes.
+        This is the one moment Gstore *knows* a part-file on Drive is rubbish:
+        it uploaded the piece itself, and the local file it was a piece of has
+        since changed, so the piece can never be used. Their ids are recorded
+        in `discarded_parts` before the rows go, because that record is the
+        only thing that will later license deleting them.
+
+        Reconcile used to work this out the other way round -- a part-file
+        absent from the index was assumed to be an orphan -- and hard-deleted
+        21 GB of real data off an index that simply hadn't been told about it.
+        Nothing infers garbage from absence any more.
         """
+        doomed = self.db.conn.execute(
+            "SELECT account_id, drive_file_id FROM pending_chunks "
+            "WHERE local_path = ? AND (size_bytes != ? OR mtime_ns != ?)",
+            (local_path, size_bytes, mtime_ns),
+        ).fetchall()
+        if doomed:
+            self.db.conn.executemany(
+                "INSERT OR IGNORE INTO discarded_parts(drive_file_id, account_id) "
+                "VALUES(?, ?)",
+                [(r["drive_file_id"], r["account_id"]) for r in doomed],
+            )
         self.db.conn.execute(
             "DELETE FROM pending_chunks WHERE local_path = ? "
             "AND (size_bytes != ? OR mtime_ns != ?)",
@@ -107,3 +127,39 @@ class PendingChunks:
             "SELECT drive_file_id FROM pending_chunks"
         ).fetchall()
         return {r["drive_file_id"] for r in rows}
+
+
+class DiscardedParts:
+    """Part-files Gstore abandoned itself, and so may clean up off Drive.
+
+    An allowlist. Reconcile consults nothing else when deciding what to
+    remove, which is what stops an incomplete index from condemning files it
+    merely hasn't heard of.
+    """
+
+    def __init__(self, db) -> None:
+        self.db = db
+
+    def ids(self) -> set[str]:
+        rows = self.db.conn.execute(
+            "SELECT drive_file_id FROM discarded_parts"
+        ).fetchall()
+        return {r["drive_file_id"] for r in rows}
+
+    def add(self, drive_file_id: str, account_id: int | None = None) -> None:
+        self.db.conn.execute(
+            "INSERT OR IGNORE INTO discarded_parts(drive_file_id, account_id) "
+            "VALUES(?, ?)",
+            (drive_file_id, account_id),
+        )
+        self.db.conn.commit()
+
+    def forget(self, drive_file_ids: set[str]) -> None:
+        """Drop ids that have been dealt with, so the list stays finite."""
+        if not drive_file_ids:
+            return
+        self.db.conn.executemany(
+            "DELETE FROM discarded_parts WHERE drive_file_id = ?",
+            [(i,) for i in drive_file_ids],
+        )
+        self.db.conn.commit()

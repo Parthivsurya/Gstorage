@@ -11,7 +11,7 @@ from pathlib import Path
 
 from gstore.config import database_path
 
-SCHEMA_VERSION = 11
+SCHEMA_VERSION = 12
 
 _SCHEMA_SQL = (Path(__file__).parent / "schema.sql").read_text(encoding="utf-8")
 
@@ -58,6 +58,12 @@ _MIGRATIONS: dict[int, list[str]] = {
         " shared_at TEXT NOT NULL DEFAULT (datetime('now')))"
     ],
     11: ["ALTER TABLE accounts ADD COLUMN drive_folder_id TEXT"],
+    12: [
+        "CREATE TABLE IF NOT EXISTS discarded_parts ("
+        " drive_file_id TEXT PRIMARY KEY,"
+        " account_id INTEGER,"
+        " discarded_at TEXT NOT NULL DEFAULT (datetime('now')))"
+    ],
     9: [
         "CREATE TABLE IF NOT EXISTS download_progress ("
         " dest_path TEXT NOT NULL,"

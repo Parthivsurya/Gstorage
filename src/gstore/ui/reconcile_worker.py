@@ -1,9 +1,23 @@
 """Reconciles the index against what actually exists in each Drive.
 
-For every account: prune index files whose Drive file is gone (deleted outside
-Gstore), recover Drive files missing from the index into a "Recovered" folder,
-and delete orphaned chunk part-files left by crashed/abandoned chunked uploads.
-Makes the index self-heal after external edits.
+For every account: reconnect rows that lost their account, prune index files
+whose Drive file is gone, recover Drive files missing from the index into a
+"Recovered" folder, and tidy away part-files Gstore itself abandoned.
+
+**Nothing here decides a file is rubbish because the index has not heard of
+it.** An earlier version did: any `.gstore-part-` file on Drive with no
+matching chunk row was taken for the wreckage of a crashed upload and
+permanently deleted. The assumption underneath -- that the local index is a
+complete record of what Gstore has put on Drive -- is false for an index
+restored from another machine, for one whose accounts were unlinked and
+relinked (which blanks every chunk's account), and for a fresh install. On
+such an index the rule condemned 311 pieces of a real 21 GB file and erased
+them with `files.delete`, which does not go via the Trash. There was no undo.
+
+So removal is an allowlist now. A part-file is deleted only if Gstore recorded
+it in `discarded_parts` at the moment it abandoned it, and it is moved to the
+Trash rather than destroyed, so even a mistake here is recoverable. Part-files
+this index cannot account for are counted and reported, never touched.
 """
 
 from __future__ import annotations
@@ -13,18 +27,42 @@ from PySide6.QtCore import QThread, Signal
 from gstore.auth.accounts import AccountStore
 from gstore.db import Database
 from gstore.drive.chunk_upload import PART_MARKER
-from gstore.drive.delete import delete_drive_file
+from gstore.drive.delete import trash_drive_file
 from gstore.drive.reconcile import list_app_files
 from gstore.index import IndexStore
-from gstore.index.pending_chunks import PendingChunks
+from gstore.index.pending_chunks import DiscardedParts, PendingChunks
 from gstore.index.reclaim import reclaim_orphans
 
 _RECOVERED_FOLDER = "Recovered"
 
 
+def classify_part(
+    name: str, drive_id: str, protected: set[str], removable: set[str]
+) -> str:
+    """Decide what may be done with one file found on an account's Drive.
+
+    Returns "keep" (not a part-file, or a part-file in use), "remove" (Gstore
+    recorded this id as its own abandoned work) or "unaccounted" (a part-file
+    this index cannot explain).
+
+    Pulled out of the worker so the decision can be tested without a Drive,
+    because the version of this decision that lived inline destroyed 21 GB of
+    a user's data and had no test of any kind. The rule to hold on to: an id
+    reaches "remove" only by appearing in `removable`. Being absent from the
+    index is not evidence of anything except an incomplete index.
+    """
+    if PART_MARKER not in name:
+        return "keep"
+    if drive_id in protected:
+        return "keep"
+    if drive_id in removable:
+        return "remove"
+    return "unaccounted"
+
+
 class ReconcileWorker(QThread):
-    # accounts_checked, pruned, recovered, orphan_chunks_cleaned, reclaimed
-    finished_summary = Signal(int, int, int, int, int)
+    # accounts_checked, pruned, recovered, parts_tidied, reclaimed, unaccounted
+    finished_summary = Signal(int, int, int, int, int, int)
     account_failed = Signal(str, str)  # email, message
 
     def run(self) -> None:
@@ -32,11 +70,14 @@ class ReconcileWorker(QThread):
         accounts = AccountStore(db)
         index = IndexStore(db)
         pending = PendingChunks(db)
-        checked = pruned = recovered = orphans = reclaimed = 0
+        discarded = DiscardedParts(db)
+        checked = pruned = recovered = tidied = reclaimed = unaccounted = 0
         try:
             # Pending chunk part-files (in-flight resumable uploads) are protected
             # from orphan cleanup on every account.
             pending_ids = pending.drive_ids()
+            # The only ids cleanup is ever allowed to remove.
+            removable = discarded.ids()
 
             for account in accounts.list_accounts():
                 try:
@@ -61,25 +102,33 @@ class ReconcileWorker(QThread):
                         pruned += 1
 
                 # Chunk part-files belong to chunked files, not the files table;
-                # committed and pending chunks are both legitimate, not orphans.
+                # committed and pending chunks are both legitimate.
                 chunk_ids = index.chunk_drive_ids(account.id)
                 protected = chunk_ids | pending_ids
 
                 # Recover: on Drive but missing from the index.
                 recovered_folder_id: int | None = None
+                handled: set[str] = set()
                 for drive_id, meta in drive_files.items():
                     if drive_id in protected:
                         continue
 
-                    # A chunk part-file not referenced by any chunk (committed or
-                    # pending) is a leftover from a crashed upload — delete it.
-                    if PART_MARKER in meta.get("name", ""):
+                    verdict = classify_part(
+                        meta.get("name", ""), drive_id, protected, removable
+                    )
+                    if verdict == "unaccounted":
+                        unaccounted += 1
+                        continue
+                    if verdict == "remove":
                         try:
-                            delete_drive_file(credentials, drive_id)
-                            orphans += 1
+                            trash_drive_file(credentials, drive_id)
+                            handled.add(drive_id)
+                            tidied += 1
                         except Exception:
                             pass  # best-effort; retry on a later reconcile
                         continue
+                    if PART_MARKER in meta.get("name", ""):
+                        continue  # a part-file in use: not an index entry
 
                     if index.find_file_by_drive_id(account.id, drive_id) is not None:
                         continue
@@ -97,8 +146,10 @@ class ReconcileWorker(QThread):
                     )
                     recovered += 1
 
+                discarded.forget(handled)
+
             self.finished_summary.emit(
-                checked, pruned, recovered, orphans, reclaimed
+                checked, pruned, recovered, tidied, reclaimed, unaccounted
             )
         finally:
             db.close()

@@ -279,8 +279,8 @@ class StoragePanel(QWidget):
         worker.start()
 
     def _on_reconcile_summary(
-        self, checked: int, pruned: int, recovered: int, orphans: int,
-        reclaimed: int = 0,
+        self, checked: int, pruned: int, recovered: int, tidied: int,
+        reclaimed: int = 0, unaccounted: int = 0,
     ) -> None:
         summary = (
             f"Re-synced {checked} account(s): "
@@ -288,8 +288,16 @@ class StoragePanel(QWidget):
         )
         if reclaimed:
             summary += f" {reclaimed} reconnected to their account."
-        if orphans:
-            summary += f" {orphans} orphaned chunk(s) cleaned."
+        if tidied:
+            summary += f" {tidied} abandoned part-file(s) moved to Trash."
+        if unaccounted:
+            # Said out loud rather than quietly acted on. These are the files
+            # the old cleanup would have destroyed; the user is told they
+            # exist and that Gstore has deliberately left them alone.
+            summary += (
+                f" {unaccounted} part-file(s) not in this index were left "
+                "untouched."
+            )
         self.status.setText(summary)
         if pruned or recovered or reclaimed:
             self.index_changed.emit()

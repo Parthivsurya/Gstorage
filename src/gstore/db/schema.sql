@@ -152,3 +152,25 @@ CREATE TABLE IF NOT EXISTS shares (
     part_count          INTEGER NOT NULL DEFAULT 0,
     shared_at           TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+-- Chunk part-files Gstore itself abandoned, and may therefore clean up.
+--
+-- This table exists because of a data-loss bug. Reconcile used to decide a
+-- part-file on Drive was rubbish because *the local index had no row for it*,
+-- and then hard-deleted it. Absence from the index does not mean the file is
+-- rubbish; it means this copy of the index does not know about it -- which is
+-- also true of an index restored from another machine, an index whose
+-- accounts were unlinked and relinked, and a fresh install. On one of those,
+-- the rule marked 21 GB of a user's real data as rubbish and erased it past
+-- the Trash.
+--
+-- So cleanup is an allowlist now, never an inference. A part-file is only
+-- ever removed if its id is written here, which happens at the one moment
+-- Gstore knows it is garbage: when a staged upload is discarded because the
+-- local file changed underneath it. Anything on Drive that is not in here is
+-- left alone, however unfamiliar it looks.
+CREATE TABLE IF NOT EXISTS discarded_parts (
+    drive_file_id TEXT PRIMARY KEY,
+    account_id    INTEGER,
+    discarded_at  TEXT NOT NULL DEFAULT (datetime('now'))
+);
