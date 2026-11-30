@@ -197,15 +197,21 @@ jobs:
             --repo "${GITHUB_REPOSITORY}" \
             --title "Gstore ${GITHUB_REF_NAME}" \
             --notes-file - <<'NOTES'
-          ## What's new in 0.1.10
+          ## What's new in 0.1.11
 
-          **Windows has a real installer.** Gstore used to be a zip you unpacked wherever — which meant it ended up in Downloads, or inside OneDrive, and updates broke in both. It now installs to the place applications go, with a Start menu entry and a proper uninstaller, and no administrator prompt. Updates are handled by the installer itself, so there is nothing to unpack and nowhere to put it wrong.
+          **Repair / re-sync could permanently delete pieces of your split files. It is fixed. Please update before using that button again.**
 
-          The zip is still there if you want a portable copy.
+          If you have pressed Repair on 0.1.10 or earlier, check the Storage tab and see whether each account's usage looks like what you put there. A file Gstore split across accounts cannot be rebuilt from some of its pieces, and the deletion did not go via Google Drive's Trash, so there is nothing to restore. This is our bug, not anything you did wrong.
 
-          **The window has its own icon.** On Windows the title bar and taskbar showed a blank placeholder beside the name.
+          **What went wrong.** Repair had a cleanup step for wreckage left by uploads that crashed part-way, and its rule was: if a piece on Drive has no matching row in the index, it is rubbish — delete it. That asks the wrong question. It asks whether a file can be proved still wanted and destroys it when the answer is no, where it had to ask whether the file can be proved to be rubbish and do nothing when the answer is no. Absence from a record is not evidence about the file; it is evidence about the record.
 
-          **Two update bugs fixed.** An update could install PyInstaller's internal library folder over the app instead of the app, leaving a folder with no Gstore in it. And an install path containing brackets — the name a browser gives a second download — broke the script that swaps the new version in. Neither can happen now, and the installer makes the whole situation moot on Windows.
+          And the record is incomplete more often than we assumed. Unlinking an account clears every piece's link to it, so an account removed and added again leaves an index that can place nothing at all. An index restored onto a second machine is the same, and so is a fresh install beside accounts that already hold files. The pieces on Drive were intact and correctly named — only unexplained. The button is called Repair, which people press when something already looks wrong, which is exactly when the index is least trustworthy.
+
+          **What is different.** Cleanup now works from a list of pieces Gstore wrote down as its own abandoned work, recorded at the one moment it knows a piece is unusable. Nothing else can authorise a deletion, and a piece the index cannot explain is counted, reported and left alone. Removal goes to the Trash rather than deleting outright, so a mistake costs thirty days instead of everything — a safety net, not the fix. The fix is that absence no longer authorises anything.
+
+          Repair had no tests at all, in a project with several hundred. The decision is now a function of its own with eighteen around it, the first being the exact state that caused this.
+
+          Everything else is unaffected: uploads, downloads, sharing and folder transfers never used this code.
 
           ## Downloads
 

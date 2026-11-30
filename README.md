@@ -242,7 +242,7 @@ Markdown file is public unless you add it there.
 
 ## Status
 
-Current version **0.1.10**, for macOS, Windows and Linux. A 20 GB file has been
+Current version **0.1.11**, for macOS, Windows and Linux. A 20 GB file has been
 through it end to end — up through four interruptions, back through another,
 byte-for-byte identical — and a 282-file folder has made the same round trip.
 
