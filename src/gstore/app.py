@@ -12,6 +12,7 @@ from PySide6.QtWidgets import QApplication
 from gstore import applog
 from gstore.config import APP_NAME
 from gstore.db import Database
+from gstore.ui.branding import app_icon, claim_taskbar_identity
 from gstore.ui.main_window import MainWindow
 
 
@@ -24,6 +25,10 @@ def main() -> int:
 
     app = QApplication(sys.argv)
     app.setApplicationName(APP_NAME)
+    # The title bar, the taskbar and alt-tab all read this, and none of them
+    # look at the icon compiled into the executable.
+    claim_taskbar_identity()
+    app.setWindowIcon(app_icon())
 
     window = MainWindow(db)
     window.show()

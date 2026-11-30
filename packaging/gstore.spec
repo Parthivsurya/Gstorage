@@ -42,9 +42,12 @@ datas = collect_data_files("gstore", includes=["**/*.sql", "**/*.json"])
 # asset lives outside the package, beside the icon sources. A missing file
 # degrades to a dialog without a picture rather than a broken build, which is
 # the same bargain the icon above strikes.
-_LOGO = os.path.join(ASSETS, "gstore_logo_120.png")
-if os.path.isfile(_LOGO):
-    datas += [(_LOGO, "gstore/ui")]
+# Both sizes: 256 is the window icon Qt scales from, 120 is what the About
+# dialog draws. Shipping only the small one left alt-tab blurry.
+for _name in ("gstore_logo_256.png", "gstore_logo_120.png"):
+    _logo = os.path.join(ASSETS, _name)
+    if os.path.isfile(_logo):
+        datas += [(_logo, "gstore/ui")]
 hiddenimports = collect_submodules("gstore")
 
 # certifi, named explicitly rather than left to dependency analysis.

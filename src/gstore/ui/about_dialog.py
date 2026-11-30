@@ -27,6 +27,7 @@ from PySide6.QtWidgets import (
 )
 
 from gstore import __version__
+from gstore.ui.branding import logo_path
 
 SITE = "https://gstore.iampkb.dev"
 REPO = "https://github.com/Parthivsurya/Gstorage"
@@ -51,17 +52,11 @@ DISCLAIMER = (
 
 def _logo() -> QPixmap | None:
     """The app logo, whether running from source or from a bundle."""
-    here = Path(__file__).resolve()
-    candidates = [
-        here.parent / "gstore_logo_120.png",          # bundled beside the UI
-        here.parents[3] / "assets" / "gstore_logo_120.png",  # a source checkout
-    ]
-    for path in candidates:
-        if path.is_file():
-            pixmap = QPixmap(str(path))
-            if not pixmap.isNull():
-                return pixmap
-    return None
+    found = logo_path()
+    if found is None:
+        return None
+    pixmap = QPixmap(str(found))
+    return None if pixmap.isNull() else pixmap
 
 
 class AboutDialog(QDialog):

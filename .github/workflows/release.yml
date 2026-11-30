@@ -111,8 +111,24 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          # Version-less name: see the macOS step for why.
+          # The installer is the download people should take: it puts Gstore in
+          # %LOCALAPPDATA%\Programs with a Start menu entry and an uninstaller,
+          # rather than wherever a zip happened to be unpacked. Two real installs
+          # ended up in Downloads as "Gstore-windows-x64 (1)" and inside a synced
+          # OneDrive folder, and both broke updating.
+          #
+          # The zip stays for anyone who wants a portable copy, and because the
+          # Linux and macOS downloads are archives too.
+          $version = "${env:GITHUB_REF_NAME}" -replace '^v', ''
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup --no-progress -y
+          }
+          & $iscc "/DMyAppVersion=$version" packaging\gstore.iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed with $LASTEXITCODE" }
+
           Compress-Archive -Path dist/Gstore/* -DestinationPath "dist/Gstore-windows-x64.zip"
+          Get-ChildItem dist -Filter "Gstore-windows-*" | Format-Table Name, Length
 
       - name: Package (Linux)
         if: runner.os == 'Linux'
@@ -131,6 +147,7 @@ jobs:
             dist/*.dmg
             dist/*.zip
             dist/*.tar.gz
+            dist/*.exe
           if-no-files-found: error
 
   release:

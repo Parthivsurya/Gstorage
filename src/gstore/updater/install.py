@@ -258,19 +258,47 @@ rm -rf "{backup}"
 """
 
 
+def _install_by_running_setup(archive: Path) -> None:
+    """Hand a Windows update to the installer that knows how to apply it.
+
+    Inno Setup closes a running Gstore, replaces the files and starts it
+    again, which is precisely the job the helper script was doing badly: the
+    install location is fixed, so there is no path to guess at, nothing to
+    move, and no backup to restore.
+
+    /SILENT shows a progress window but asks nothing; the user already
+    answered the only question when they pressed Install.
+    """
+    subprocess.Popen(
+        [str(archive), "/SILENT", "/NORESTART"],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        creationflags=getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0),
+    )
+
+
 def begin_install(archive: Path, workdir: Path) -> Path:
     """Stage the update and start the helper; the caller must then quit.
 
     Returns the helper's path. Nothing has been moved when this returns —
     the helper is waiting for this process to exit.
     """
+    archive = Path(archive)
+
+    # A Windows installer applies itself; there is nothing here to stage or
+    # swap, and no install directory to find.
+    if archive.suffix.lower() == ".exe":
+        log.info("handing %s to the installer", archive.name)
+        _install_by_running_setup(archive)
+        return archive
+
     ok, why = can_install()
     if not ok:
         raise InstallError(why)
 
     target = install_target()
     assert target is not None  # can_install() just checked
-    staged = stage_archive(Path(archive), Path(workdir))
+    staged = stage_archive(archive, Path(workdir))
     backup = target.with_name(target.name + ".old")
 
     if backup.exists():

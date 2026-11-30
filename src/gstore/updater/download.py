@@ -80,7 +80,10 @@ def asset_name() -> str | None:
             return None
         return "Gstore-macos-arm64.dmg"
     if sys.platform.startswith("win"):
-        return "Gstore-windows-x64.zip"
+        # The installer, not the zip. It puts Gstore in a fixed per-user
+        # location and replaces a running copy itself, which is the whole
+        # reason updating a zip install was fragile.
+        return "Gstore-windows-x64-setup.exe"
     if sys.platform.startswith("linux"):
         return "Gstore-linux-x64.tar.gz"
     return None
