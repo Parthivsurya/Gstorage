@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gstore 0.1.9 Release Notes</title>
+<meta name="description" content="Release notes for Gstore 0.1.9 — removing an account no longer loses track of its files, and Repair reconnects indexes it already happened to.">
+<style>
+  :root {
+    --bg: #ffffff; --fg: #1b1f24; --muted: #5b6672; --rule: #e3e7eb;
+    --accent: #2d4f7c; --code-bg: #f4f6f8;
+    --warn-bg: #fff8e6; --warn-rule: #e0c069; --measure: 46rem;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg:#15181c; --fg:#e6e9ec; --muted:#9aa5b1; --rule:#2b3139;
+      --accent:#8fb6e8; --code-bg:#1e232a; --warn-bg:#2a2418; --warn-rule:#6d5a2a;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg:#15181c; --fg:#e6e9ec; --muted:#9aa5b1; --rule:#2b3139;
+    --accent:#8fb6e8; --code-bg:#1e232a; --warn-bg:#2a2418; --warn-rule:#6d5a2a;
+  }
+  body { background:var(--bg); color:var(--fg); margin:0;
+         padding-block:3rem; padding-inline:1rem;
+         font:16px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+              "Helvetica Neue", Arial, sans-serif; -webkit-font-smoothing:antialiased; }
+  main { max-width:var(--measure); margin:0 auto; }
+  h1 { font-size:2.1rem; line-height:1.2; margin:0 0 .3rem; letter-spacing:-.02em; }
+  h2 { font-size:1.35rem; margin:2.5rem 0 .75rem; padding-top:1.5rem;
+       border-top:1px solid var(--rule); letter-spacing:-.01em; }
+  a { color:var(--accent); }
+  .sub { color:var(--muted); margin:0 0 2rem; }
+  .lede { font-size:1.1rem; }
+  code, pre { font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+              font-size:.875em; }
+  code { background:var(--code-bg); padding:.12em .35em; border-radius:3px; }
+  pre { background:var(--code-bg); padding:.9rem 1rem; border-radius:6px;
+        overflow-x:auto; line-height:1.5; }
+  pre code { background:none; padding:0; }
+  .note { background:var(--warn-bg); border-left:3px solid var(--warn-rule);
+          padding:.85rem 1rem; border-radius:0 5px 5px 0; margin:1.25rem 0; }
+  .note p:first-child { margin-top:0; } .note p:last-child { margin-bottom:0; }
+  .masthead { display:flex; align-items:center; gap:.9rem; margin-bottom:.3rem; }
+  .masthead img { width:56px; height:56px; border-radius:12px; flex:none; }
+  .masthead h1 { margin:0; }
+  @media (max-width:28rem) { .masthead img { width:44px; height:44px; } }
+  footer { margin-top:3.5rem; padding-top:1.5rem; border-top:1px solid var(--rule);
+           color:var(--muted); font-size:.9rem; }
+</style>
+</head>
+<body>
+<main>
+
+<div class="masthead">
+  <img src="../assets/gstore_logo_120.png" alt="" width="120" height="120">
+  <h1>Gstore 0.1.9</h1>
+</div>
+<p class="sub">30 November 2026 &middot; previous release <code>0.1.8</code>, 28 November</p>
+
+<p class="lede">
+  Removing an account no longer loses track of the files on it.
+</p>
+
+<h2>What went wrong</h2>
+
+<p>
+  Gstore remembers which account every file lives on. Removing an account
+  erased that record for everything stored there &mdash; and signing back in
+  afterwards did not restore it, because Gstore treated the returning account
+  as a new one. The files were listed, and none of them would open.
+</p>
+
+<p>
+  Removing an account now keeps that record and only signs it out. Sign in
+  again and its files come straight back.
+</p>
+
+<h2>If it already happened to you</h2>
+
+<p>
+  Run <strong>Repair / re-sync</strong> on the Storage tab. It asks each
+  linked account which files it holds and reconnects them.
+</p>
+
+<div class="note">
+  <p>
+    <strong>Nothing was ever lost.</strong> The files stayed in Google Drive
+    the whole time, and Gstore still knew exactly which ones they were &mdash;
+    only the note of which account held them was missing, and that is
+    something each account can be asked.
+  </p>
+</div>
+
+<h2>Restoring a backup tells you what to expect</h2>
+
+<p>
+  A backup made on another computer cannot bring its sign-ins with it: the key
+  that unlocks them stays in that machine's keychain. You are now told that
+  before anything is replaced, rather than discovering it when nothing works.
+</p>
+
+<h2>Smaller things</h2>
+
+<ul>
+  <li>The update prompt names both versions &mdash; <code>0.1.8 &rarr;
+      0.1.9</code> &mdash; and asks one question instead of three paragraphs.</li>
+  <li>The download count on the website no longer counts signature files.</li>
+  <li>A failed upload says what went wrong. One kind of failure produced a
+      dialog with nothing in it at all.</li>
+</ul>
+
+<h2>Upgrading</h2>
+
+<p>
+  From 0.1.7 or later, press <strong>Download</strong> on the update notice
+  and Gstore installs it for you.
+</p>
+
+<footer>
+  <p>
+    <a href="https://github.com/Parthivsurya/Gstorage/releases/tag/v0.1.9">Release on GitHub</a>
+    &middot; <a href="https://github.com/Parthivsurya/Gstorage/compare/v0.1.8...v0.1.9">Full diff from 0.1.8</a>
+    &middot; <a href="./">All release notes</a>
+    &middot; <a href="../">Gstore</a>
+  </p>
+</footer>
+
+</main>
+</body>
+</html>

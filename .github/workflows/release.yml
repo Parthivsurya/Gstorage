@@ -180,15 +180,15 @@ jobs:
             --repo "${GITHUB_REPOSITORY}" \
             --title "Gstore ${GITHUB_REF_NAME}" \
             --notes-file - <<'NOTES'
-          ## What's new in 0.1.8
+          ## What's new in 0.1.9
 
-          **A progress window for updates.** Downloading a new version used to report a bare percentage, which cannot tell you whether a slow download is working or stuck. You now get a window with how much has arrived of how much, the current speed, and the time remaining — the speed measured over the last few seconds, so it reflects what your connection is doing now rather than how it started.
+          **Removing an account no longer loses track of its files.** Gstore remembers which account every file lives on, and removing one used to erase that — so signing back in afterwards left everything listed but unopenable. Removing an account now keeps that record and only signs it out; sign in again and its files come straight back.
 
-          Cancelling is no longer treated as a failure, and checking the signature on a 70 MB file says so rather than looking like the window has frozen.
+          **Repair / re-sync fixes indexes this already happened to.** If your files show as unavailable after removing and re-adding an account, run it from the Storage tab and they will be reconnected. Nothing was ever lost — the files stayed in Drive the whole time and only the record of which account held them was missing.
 
-          **A "?" in the bottom-right corner.** It opens an About window: the version, who wrote Gstore, what it does, and links to the privacy policy, the licence, the release notes and the source. It also says the thing most worth knowing — Gstore keeps the only record of which account each file lives on, so back up the index from the Storage tab and keep that backup somewhere else.
+          **Restoring a backup now tells you what to expect.** A backup made on another computer cannot bring its sign-ins with it, so you are told before anything is replaced rather than finding out afterwards.
 
-          If you are on 0.1.7, this is the first update Gstore can install for you: press Download and it fetches, verifies, replaces itself and restarts.
+          Smaller: the update prompt names both versions and asks one question instead of three paragraphs, and the download count on the website no longer counts signature files.
 
           ## Downloads
 
