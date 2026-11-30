@@ -219,34 +219,85 @@ def test_the_helper_waits_for_the_process_to_exit(tmp_path):
     assert (installed / "Contents" / "version.txt").read_text() == "new"
 
 
-def test_the_windows_helper_restores_on_failure(monkeypatch):
-    """The .bat cannot run here, so check the ordering it encodes.
+def test_the_windows_helper_uses_no_parenthesised_blocks(monkeypatch):
+    """The bug a real install path hit.
 
-    Paths are rendered by the host's os.path, so this compares the order of
-    the operations rather than their exact separators.
+    cmd.exe parses an if-block by scanning for its closing paren without
+    fully honouring quotes, so a path like "Gstore-windows-x64 (1)" ends the
+    block early -- and `rem` inside a block is a parsing bug of its own. The
+    two together silently skipped the rollback. Labels have neither problem.
     """
     monkeypatch.setattr(install_mod.sys, "platform", "win32")
-    app, new_, old_ = Path("C:/app"), Path("C:/new"), Path("C:/old")
-    script = helper_script(123, new_, app, old_)
-
-    move_aside = script.index(f'move "{app}" "{old_}"')
-    move_in = script.index(f'move "{new_}" "{app}"')
-    restore = script.index(f'move "{old_}" "{app}"')
-    delete = script.index("rmdir /s /q")
-
-    assert move_aside < move_in < restore < delete, (
-        "the old copy must be moved aside first and only deleted last"
+    script = helper_script(
+        1, Path("C:/staged"), Path("C:/Downloads/Gstore-windows-x64 (1)"),
+        Path("C:/Downloads/Gstore-windows-x64 (1).old"),
     )
-    assert "tasklist" in script, "the helper must wait for the app to exit"
+
+    for line in script.splitlines():
+        stripped = line.strip()
+        assert not stripped.endswith("("), f"parenthesised block: {line!r}"
+    assert "goto" in script, "the block-free version needs labels"
+    assert ":rollback" in script
 
 
-def test_no_script_deletes_before_it_has_replaced(monkeypatch):
-    """Both platforms, stated as one rule."""
-    for platform in ("darwin", "linux", "win32"):
+def test_the_windows_helper_survives_parentheses_in_the_path(monkeypatch):
+    """Every path it writes has to come back out quoted and intact."""
+    monkeypatch.setattr(install_mod.sys, "platform", "win32")
+    target = Path("C:/Users/hp/Downloads/Gstore-windows-x64 (1)")
+    script = helper_script(1, Path("C:/staged"), target, Path(str(target) + ".old"))
+
+    for line in script.splitlines():
+        if line.startswith(("move ", "rmdir ", "start ", "if exist", "if not exist")):
+            assert line.count('"') % 2 == 0, f"unbalanced quotes: {line!r}"
+    assert f'"{target}"' in script
+
+
+def test_the_windows_helper_checks_the_exe_before_destroying_the_backup(
+    monkeypatch
+):
+    """A move that reports success but lands the app nowhere useful.
+
+    `move` into a path that still exists nests the source inside it rather
+    than replacing it, which produced Gstore.exe one directory deeper than
+    anything would look for it.
+    """
+    monkeypatch.setattr(install_mod.sys, "platform", "win32")
+    app, old = Path("C:/app"), Path("C:/old")
+    script = helper_script(1, Path("C:/staged"), app, old)
+
+    guard = script.index("if not exist")
+    destroy = script.index(f'rmdir /s /q "{old}"', guard)
+    assert guard < destroy, "the backup is destroyed before the exe is checked"
+    assert "goto rollback" in script[guard:destroy + 80]
+
+
+def test_a_failed_windows_swap_puts_the_old_copy_back_and_starts_it(monkeypatch):
+    monkeypatch.setattr(install_mod.sys, "platform", "win32")
+    app, old = Path("C:/app"), Path("C:/old")
+    script = helper_script(1, Path("C:/staged"), app, old)
+
+    rollback = script.index(":rollback")
+    section = script[rollback:]
+    assert f'move "{old}" "{app}"' in section, "the old copy is not restored"
+    assert "start" in section, "the user is left with nothing running"
+
+
+def test_nothing_is_touched_when_the_first_move_fails(monkeypatch):
+    """If the installed copy cannot even be moved aside, stop there."""
+    monkeypatch.setattr(install_mod.sys, "platform", "win32")
+    app, old = Path("C:/app"), Path("C:/old")
+    script = helper_script(1, Path("C:/staged"), app, old)
+
+    assert ":fail_nomove" in script
+    first_move = script.index(f'move "{app}" "{old}"')
+    assert "goto fail_nomove" in script[first_move:first_move + 200]
+
+
+def test_no_script_destroys_the_backup_before_replacing(monkeypatch):
+    """Stated once for both platforms: the old copy outlives the swap."""
+    for platform in ("darwin", "linux"):
         monkeypatch.setattr(install_mod.sys, "platform", platform)
         script = helper_script(1, Path("/new"), Path("/app"), Path("/old"))
-        remove = script.find("rm -rf")
-        if remove == -1:
-            remove = script.find("rmdir")
-        swap = max(script.find('"/new" "/app"'), script.find('"/new"'))
-        assert swap < remove, f"{platform}: deletes before replacing"
+        swap = script.index('mv "/new" "/app"')
+        destroy = script.index('rm -rf "/old"')
+        assert swap < destroy, f"{platform}: deletes before replacing"

@@ -156,28 +156,56 @@ def helper_script(pid: int, staged: Path, target: Path, backup: Path) -> str:
     interpreter that would have run it is the thing being replaced.
     """
     if sys.platform.startswith("win"):
+        # No parenthesised if-blocks and no `rem` inside one. cmd.exe parses a
+        # block by scanning for its closing paren without fully honouring
+        # quotes, so a path like "Gstore-windows-x64 (1)" closes it early --
+        # and `rem` inside a block is its own long-standing parsing bug. A
+        # real install path hit both at once and the rollback never ran.
+        #
+        # Labels and gotos have neither problem, and every path is quoted.
         return f"""@echo off
-rem Wait for Gstore (PID {pid}) to exit before touching anything.
+setlocal
+
 :wait
 tasklist /FI "PID eq {pid}" 2>nul | find "{pid}" >nul
-if not errorlevel 1 (
-  timeout /t 1 /nobreak >nul
-  goto wait
-)
+if errorlevel 1 goto ready
+timeout /t 1 /nobreak >nul
+goto wait
 
-rem Move the old copy aside. Never delete it before the new one is in place.
+:ready
+rem An earlier attempt may have left one behind; it is in the way.
+if exist "{backup}" rmdir /s /q "{backup}" >nul 2>&1
+
+rem Move the old copy aside. It is never deleted before the new one is in.
 move "{target}" "{backup}" >nul 2>&1
-if errorlevel 1 exit /b 1
+if errorlevel 1 goto fail_nomove
 
+rem move into a path that still exists would nest the new copy inside it,
+rem so the target is gone by this point and this is a plain rename.
 move "{staged}" "{target}" >nul 2>&1
-if errorlevel 1 (
-  rem Put the old one back rather than leave no app at all.
-  move "{backup}" "{target}" >nul 2>&1
-  exit /b 1
-)
+if errorlevel 1 goto rollback
+
+rem Prove the thing we are about to launch is actually there before the
+rem old copy is destroyed.
+if not exist "{target}\\{APP_NAME}.exe" goto rollback
 
 rmdir /s /q "{backup}" >nul 2>&1
 start "" "{target}\\{APP_NAME}.exe"
+endlocal
+exit /b 0
+
+:rollback
+rem Put the old one back rather than leave no application at all.
+if exist "{target}" rmdir /s /q "{target}" >nul 2>&1
+move "{backup}" "{target}" >nul 2>&1
+start "" "{target}\\{APP_NAME}.exe"
+endlocal
+exit /b 1
+
+:fail_nomove
+rem Nothing was touched; the installed copy is still where it was.
+endlocal
+exit /b 1
 """
 
     launch = (
