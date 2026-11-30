@@ -393,9 +393,8 @@ class StoragePanel(QWidget):
             # Removal orphans these files: without the account's token their bytes
             # can't be reached. Re-linking instead keeps them accessible.
             message += (
-                f"\n\n⚠ {hosted} file(s) live on this account and will become "
-                "unavailable until it is linked again. Signing back in as the "
-                "same account restores them."
+                f"\n\n⚠ {hosted} file(s) live on this account. They cannot be "
+                "opened until you sign in to it again."
             )
         confirm = QMessageBox.question(self, "Remove account", message)
         if confirm == QMessageBox.StandardButton.Yes:
@@ -428,14 +427,23 @@ class StoragePanel(QWidget):
         )
         if not path:
             return
-        confirm = QMessageBox.question(
-            self,
-            "Restore index",
-            "Replace the current index with this backup?\n\n"
-            "Your present index (folders, file locations, linked accounts) will "
-            "be overwritten. Nothing in Google Drive is changed.",
+        # The sign-in question is asked here because a backup made on another
+        # computer cannot bring its sign-ins with it: the key that unlocks
+        # them stays in that machine's keychain. Finding that out afterwards
+        # looks like the app has broken.
+        ask = QMessageBox(self)
+        ask.setIcon(QMessageBox.Icon.Question)
+        ask.setText("Replace what Gstore knows about your files?")
+        ask.setInformativeText(
+            "If this backup came from another computer, you will need to "
+            "sign in to your accounts again afterwards.\n\n"
+            "Nothing in Google Drive is changed."
         )
-        if confirm != QMessageBox.StandardButton.Yes:
+        restore = ask.addButton("Restore", QMessageBox.ButtonRole.AcceptRole)
+        ask.addButton("Cancel", QMessageBox.ButtonRole.RejectRole)
+        ask.setDefaultButton(restore)
+        ask.exec()
+        if ask.clickedButton() is not restore:
             return
         try:
             import_index(self.db, path)
