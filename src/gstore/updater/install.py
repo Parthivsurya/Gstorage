@@ -84,17 +84,42 @@ def can_install() -> tuple[bool, str]:
     return True, ""
 
 
+def _executable_name() -> str:
+    return f"{APP_NAME}.exe" if sys.platform.startswith("win") else APP_NAME
+
+
 def _staged_app(root: Path) -> Path:
-    """Find the application inside an unpacked archive."""
+    """Find the application inside an unpacked archive.
+
+    Every answer has to be *confirmed* by finding the executable, never
+    guessed at. An earlier version fell back to "whatever directory is in
+    there" when it could not find one named Gstore -- and the Windows zip is
+    built from `dist/Gstore/*`, so it has no wrapping folder at all. The only
+    directory inside it is PyInstaller's `_internal`, which that fallback
+    duly picked and installed over the user's app.
+    """
     if sys.platform == "darwin":
         found = sorted(root.glob("*.app")) or sorted(root.glob("*/*.app"))
-    else:
-        found = [p for p in root.iterdir() if p.is_dir() and p.name == APP_NAME]
         if not found:
-            found = [p for p in root.iterdir() if p.is_dir()]
-    if not found:
-        raise InstallError("the downloaded update did not contain the app")
-    return found[0]
+            raise InstallError("the downloaded update contained no application")
+        return found[0]
+
+    binary = _executable_name()
+
+    # The archive unpacked straight into `root`: no wrapper, exe at the top.
+    if (root / binary).is_file():
+        return root
+
+    # A wrapping directory, named or otherwise -- but only if it holds the
+    # executable. A directory that does not is not the app.
+    for candidate in sorted(p for p in root.iterdir() if p.is_dir()):
+        if (candidate / binary).is_file():
+            return candidate
+
+    raise InstallError(
+        f"the downloaded update did not contain {binary}; it has not been "
+        "installed"
+    )
 
 
 def stage_archive(archive: Path, workdir: Path) -> Path:

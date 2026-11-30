@@ -105,12 +105,12 @@ def test_an_unwritable_location_is_refused(monkeypatch, tmp_path):
 # -- unpacking what was downloaded -------------------------------------------
 
 
-def test_a_zip_yields_the_app_directory(tmp_path, monkeypatch):
-    monkeypatch.setattr(install_mod.sys, "platform", "linux")
+def test_a_zip_with_a_wrapping_folder_yields_it(tmp_path, monkeypatch):
+    monkeypatch.setattr(install_mod.sys, "platform", "win32")
     archive = tmp_path / "Gstore-windows-x64.zip"
     with zipfile.ZipFile(archive, "w") as zf:
         zf.writestr("Gstore/Gstore.exe", "binary")
-        zf.writestr("Gstore/base_library.zip", "libs")
+        zf.writestr("Gstore/_internal/base_library.zip", "libs")
 
     staged = stage_archive(archive, tmp_path / "work")
 
@@ -118,7 +118,53 @@ def test_a_zip_yields_the_app_directory(tmp_path, monkeypatch):
     assert (staged / "Gstore.exe").exists()
 
 
+def test_a_zip_with_no_wrapping_folder_yields_the_root(tmp_path, monkeypatch):
+    """The shape Gstore's own Windows zip actually has.
+
+    It is built from `dist/Gstore/*`, so the exe and _internal sit at the top
+    with nothing around them.
+    """
+    monkeypatch.setattr(install_mod.sys, "platform", "win32")
+    archive = tmp_path / "Gstore-windows-x64.zip"
+    with zipfile.ZipFile(archive, "w") as zf:
+        zf.writestr("Gstore.exe", "binary")
+        zf.writestr("_internal/base_library.zip", "libs")
+
+    staged = stage_archive(archive, tmp_path / "work")
+
+    assert (staged / "Gstore.exe").is_file()
+    assert staged.name != "_internal", "PyInstaller's library folder is not the app"
+
+
+def test_internal_is_never_mistaken_for_the_app(tmp_path, monkeypatch):
+    """The bug that overwrote a user's install.
+
+    With no wrapper and no exe found, an earlier version fell back to "any
+    directory in there" -- which is _internal, and installing that leaves a
+    folder with no application in it at all.
+    """
+    monkeypatch.setattr(install_mod.sys, "platform", "win32")
+    archive = tmp_path / "broken.zip"
+    with zipfile.ZipFile(archive, "w") as zf:
+        zf.writestr("_internal/base_library.zip", "libs")   # no exe anywhere
+
+    with pytest.raises(InstallError, match="did not contain"):
+        stage_archive(archive, tmp_path / "work")
+
+
+def test_a_directory_without_the_executable_is_not_the_app(tmp_path, monkeypatch):
+    monkeypatch.setattr(install_mod.sys, "platform", "win32")
+    archive = tmp_path / "broken.zip"
+    with zipfile.ZipFile(archive, "w") as zf:
+        zf.writestr("docs/readme.txt", "hello")
+        zf.writestr("_internal/x.dll", "lib")
+
+    with pytest.raises(InstallError):
+        stage_archive(archive, tmp_path / "work")
+
+
 def test_a_tarball_yields_the_app_directory(tmp_path, monkeypatch):
+    """The Linux tarball does have a wrapper: tar -C dist ... Gstore."""
     monkeypatch.setattr(install_mod.sys, "platform", "linux")
     payload = tmp_path / "Gstore"
     payload.mkdir()
