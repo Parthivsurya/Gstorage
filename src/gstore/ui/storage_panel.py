@@ -279,16 +279,19 @@ class StoragePanel(QWidget):
         worker.start()
 
     def _on_reconcile_summary(
-        self, checked: int, pruned: int, recovered: int, orphans: int
+        self, checked: int, pruned: int, recovered: int, orphans: int,
+        reclaimed: int = 0,
     ) -> None:
         summary = (
             f"Re-synced {checked} account(s): "
             f"{pruned} pruned, {recovered} recovered."
         )
+        if reclaimed:
+            summary += f" {reclaimed} reconnected to their account."
         if orphans:
             summary += f" {orphans} orphaned chunk(s) cleaned."
         self.status.setText(summary)
-        if pruned or recovered:
+        if pruned or recovered or reclaimed:
             self.index_changed.emit()
 
     def _on_reconcile_account_failed(self, email: str, message: str) -> None:
@@ -391,8 +394,8 @@ class StoragePanel(QWidget):
             # can't be reached. Re-linking instead keeps them accessible.
             message += (
                 f"\n\n⚠ {hosted} file(s) live on this account and will become "
-                "unavailable in Gstore. To keep access, re-link the account "
-                "instead of removing it."
+                "unavailable until it is linked again. Signing back in as the "
+                "same account restores them."
             )
         confirm = QMessageBox.question(self, "Remove account", message)
         if confirm == QMessageBox.StandardButton.Yes:

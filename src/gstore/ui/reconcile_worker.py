@@ -17,13 +17,14 @@ from gstore.drive.delete import delete_drive_file
 from gstore.drive.reconcile import list_app_files
 from gstore.index import IndexStore
 from gstore.index.pending_chunks import PendingChunks
+from gstore.index.reclaim import reclaim_orphans
 
 _RECOVERED_FOLDER = "Recovered"
 
 
 class ReconcileWorker(QThread):
-    # accounts_checked, pruned, recovered, orphan_chunks_cleaned
-    finished_summary = Signal(int, int, int, int)
+    # accounts_checked, pruned, recovered, orphan_chunks_cleaned, reclaimed
+    finished_summary = Signal(int, int, int, int, int)
     account_failed = Signal(str, str)  # email, message
 
     def run(self) -> None:
@@ -31,7 +32,7 @@ class ReconcileWorker(QThread):
         accounts = AccountStore(db)
         index = IndexStore(db)
         pending = PendingChunks(db)
-        checked = pruned = recovered = orphans = 0
+        checked = pruned = recovered = orphans = reclaimed = 0
         try:
             # Pending chunk part-files (in-flight resumable uploads) are protected
             # from orphan cleanup on every account.
@@ -45,6 +46,13 @@ class ReconcileWorker(QThread):
                     self.account_failed.emit(account.email, str(exc))
                     continue
                 checked += 1
+
+                # Before anything is pruned: reconnect rows that lost their
+                # account when it was deleted. They look like files with no
+                # home at all, and pruning treats them as nothing to do, so
+                # they would sit unavailable forever otherwise.
+                got = reclaim_orphans(db, account.id, set(drive_files))
+                reclaimed += got.total
 
                 # Prune: in the index but no longer on Drive.
                 for entry in index.list_files_for_account(account.id):
@@ -89,6 +97,8 @@ class ReconcileWorker(QThread):
                     )
                     recovered += 1
 
-            self.finished_summary.emit(checked, pruned, recovered, orphans)
+            self.finished_summary.emit(
+                checked, pruned, recovered, orphans, reclaimed
+            )
         finally:
             db.close()

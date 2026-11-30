@@ -43,7 +43,7 @@ from gstore.index import IndexStore
 from gstore.index.pending_chunks import PendingChunks
 from gstore.index.uploads import UploadSessions
 from gstore.local_tree import scan_folder
-from gstore.ui.upload_worker import UploadWorker
+from gstore.ui.upload_worker import UploadWorker, _describe
 
 log = get_logger(__name__)
 
@@ -237,7 +237,8 @@ class FolderUploadWorker(UploadWorker):
         except Cancelled:
             self.cancelled.emit()
         except Exception as exc:  # noqa: BLE001
-            self.failed.emit(str(exc))
+            log.exception("folder upload of %s failed", self.folder_path)
+            self.failed.emit(_describe(exc))
         finally:
             db.close()
 

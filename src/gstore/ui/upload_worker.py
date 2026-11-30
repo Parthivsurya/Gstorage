@@ -14,6 +14,7 @@ from pathlib import Path
 from google.auth.exceptions import RefreshError
 from PySide6.QtCore import QThread, Signal
 
+from gstore.applog import get as get_logger
 from gstore.auth.accounts import AccountStore
 from gstore.db import Database
 from gstore.drive.chunk_upload import ChunkUploadResult, upload_chunks
@@ -31,6 +32,8 @@ from gstore.drive.upload import upload_file
 from gstore.index import IndexStore
 from gstore.index.pending_chunks import PendingChunks
 from gstore.index.uploads import DbUploadSession, UploadSessions
+
+log = get_logger(__name__)
 
 _REVOKED_HINT = "Re-link it in the Storage tab, then retry."
 
@@ -129,6 +132,13 @@ class _BackgroundDigest(threading.Thread):
         return self._digest
 
 
+def _describe(exc: BaseException) -> str:
+    """A message that is never empty, however bare the exception."""
+    text = str(exc).strip()
+    name = type(exc).__name__
+    return f"{name}: {text}" if text else name
+
+
 class UploadWorker(QThread):
     progress = Signal(float)  # 0.0 - 1.0
     succeeded = Signal(str, str)  # file name, placement description
@@ -172,7 +182,11 @@ class UploadWorker(QThread):
             # Paused, not failed: the resumable session / staged chunks remain.
             self.cancelled.emit()
         except Exception as exc:
-            self.failed.emit(str(exc))
+            # Type and traceback both: an exception carrying no message used
+            # to produce a dialog with nothing in it and no log line either,
+            # which left a user and a maintainer equally stuck.
+            log.exception("upload of %s failed", self.local_path)
+            self.failed.emit(_describe(exc))
         finally:
             db.close()
 

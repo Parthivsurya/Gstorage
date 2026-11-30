@@ -152,7 +152,39 @@ class AccountStore:
         self.db.conn.commit()
 
     def remove_account(self, account_id: int) -> None:
-        self.db.conn.execute("DELETE FROM accounts WHERE id = ?", (account_id,))
+        """Disconnect an account, keeping its row if anything still needs it.
+
+        Deleting the row is the destructive path: files.home_account_id and
+        chunks.account_id are ON DELETE SET NULL, so every file that lived
+        there silently loses the record of where it lives — and re-linking
+        the same account afterwards inserts a *new* row with a new id, so
+        nothing reconnects. A user who removes an account and signs back in
+        has every reason to expect their files back and does not get them.
+
+        Clearing the credentials disconnects it just as completely: the
+        tokens are gone from disk, which is the point of removing, and the
+        row left behind is the one a later re-link updates in place, so
+        access returns through the same id. A row nothing refers to is
+        deleted outright, since keeping it would be clutter with no purpose.
+        """
+        still_needed = self.db.conn.execute(
+            "SELECT EXISTS("
+            "  SELECT 1 FROM files WHERE home_account_id = :id"
+            "  UNION ALL SELECT 1 FROM chunks WHERE account_id = :id"
+            ") AS needed",
+            {"id": account_id},
+        ).fetchone()["needed"]
+
+        if still_needed:
+            self.db.conn.execute(
+                "UPDATE accounts SET status = 'revoked', token_blob = NULL, "
+                "token_ref = NULL WHERE id = ?",
+                (account_id,),
+            )
+        else:
+            self.db.conn.execute(
+                "DELETE FROM accounts WHERE id = ?", (account_id,)
+            )
         self.db.conn.commit()
 
     def _persist_credentials(self, account_id: int, credentials: Credentials) -> None:
