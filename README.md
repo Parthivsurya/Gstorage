@@ -49,7 +49,7 @@ reaches a server of ours.
 | Platform | Download |
 | --- | --- |
 | macOS (Apple silicon) | [Gstore-macos-arm64.dmg](https://github.com/Parthivsurya/Gstorage/releases/latest/download/Gstore-macos-arm64.dmg) |
-| Windows 64-bit | [Gstore-windows-x64.zip](https://github.com/Parthivsurya/Gstorage/releases/latest/download/Gstore-windows-x64.zip) |
+| Windows 64-bit | [Gstore-windows-x64-setup.exe](https://github.com/Parthivsurya/Gstorage/releases/latest/download/Gstore-windows-x64-setup.exe) &middot; [portable zip](https://github.com/Parthivsurya/Gstorage/releases/latest/download/Gstore-windows-x64.zip) |
 | Linux x86_64 | [Gstore-linux-x64.tar.gz](https://github.com/Parthivsurya/Gstorage/releases/latest/download/Gstore-linux-x64.tar.gz) |
 
 Those links always point at the newest release; what changed in each is in the
@@ -58,7 +58,7 @@ Those links always point at the newest release; what changed in each is in the
 **The builds are not code-signed, so your OS will warn you the first time.**
 On macOS, open System Settings → Privacy & Security and choose **Open Anyway**.
 On Windows, SmartScreen says "Windows protected your PC" — choose **More info**
-→ **Run anyway**; unzip first and keep `Gstore.exe` next to its files. On Linux
+→ **Run anyway**. The installer asks for no administrator rights. On Linux
 extract the tarball and run `./Gstore/Gstore`, keeping it beside its files.
 
 You only do that once. Gstore updates itself after that, and an update it
@@ -242,7 +242,7 @@ Markdown file is public unless you add it there.
 
 ## Status
 
-Current version **0.1.9**, for macOS, Windows and Linux. A 20 GB file has been
+Current version **0.1.10**, for macOS, Windows and Linux. A 20 GB file has been
 through it end to end — up through four interruptions, back through another,
 byte-for-byte identical — and a 282-file folder has made the same round trip.
 

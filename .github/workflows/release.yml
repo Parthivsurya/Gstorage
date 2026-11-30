@@ -197,22 +197,22 @@ jobs:
             --repo "${GITHUB_REPOSITORY}" \
             --title "Gstore ${GITHUB_REF_NAME}" \
             --notes-file - <<'NOTES'
-          ## What's new in 0.1.9
+          ## What's new in 0.1.10
 
-          **Removing an account no longer loses track of its files.** Gstore remembers which account every file lives on, and removing one used to erase that — so signing back in afterwards left everything listed but unopenable. Removing an account now keeps that record and only signs it out; sign in again and its files come straight back.
+          **Windows has a real installer.** Gstore used to be a zip you unpacked wherever — which meant it ended up in Downloads, or inside OneDrive, and updates broke in both. It now installs to the place applications go, with a Start menu entry and a proper uninstaller, and no administrator prompt. Updates are handled by the installer itself, so there is nothing to unpack and nowhere to put it wrong.
 
-          **Repair / re-sync fixes indexes this already happened to.** If your files show as unavailable after removing and re-adding an account, run it from the Storage tab and they will be reconnected. Nothing was ever lost — the files stayed in Drive the whole time and only the record of which account held them was missing.
+          The zip is still there if you want a portable copy.
 
-          **Restoring a backup now tells you what to expect.** A backup made on another computer cannot bring its sign-ins with it, so you are told before anything is replaced rather than finding out afterwards.
+          **The window has its own icon.** On Windows the title bar and taskbar showed a blank placeholder beside the name.
 
-          Smaller: the update prompt names both versions and asks one question instead of three paragraphs, and the download count on the website no longer counts signature files.
+          **Two update bugs fixed.** An update could install PyInstaller's internal library folder over the app instead of the app, leaving a folder with no Gstore in it. And an install path containing brackets — the name a browser gives a second download — broke the script that swaps the new version in. Neither can happen now, and the installer makes the whole situation moot on Windows.
 
           ## Downloads
 
           | Platform | Download |
           | --- | --- |
           | macOS (Apple Silicon) | [Gstore-macos-arm64.dmg](https://github.com/Parthivsurya/Gstorage/releases/latest/download/Gstore-macos-arm64.dmg) |
-          | Windows 64-bit | [Gstore-windows-x64.zip](https://github.com/Parthivsurya/Gstorage/releases/latest/download/Gstore-windows-x64.zip) |
+          | Windows 64-bit | [Gstore-windows-x64-setup.exe](https://github.com/Parthivsurya/Gstorage/releases/latest/download/Gstore-windows-x64-setup.exe) — or the [portable zip](https://github.com/Parthivsurya/Gstorage/releases/latest/download/Gstore-windows-x64.zip) |
           | Linux x86_64 | [Gstore-linux-x64.tar.gz](https://github.com/Parthivsurya/Gstorage/releases/latest/download/Gstore-linux-x64.tar.gz) |
 
           Those links always resolve to the newest release.
@@ -222,7 +222,7 @@ jobs:
           These builds are **not code-signed**, so the OS will warn you.
 
           - **macOS** — the app is blocked on first open. Go to System Settings -> Privacy & Security, find the notice about Gstore, and choose "Open Anyway". The macOS build is Apple silicon only.
-          - **Windows** — SmartScreen shows a blue or red "Windows protected your PC" screen, and Defender may say it could not scan the file. Both mean the same thing: the app is not code-signed, not that anything was found in it. Choose "More info" -> "Run anyway". Unzip first, then run `Gstore.exe` from the extracted folder, keeping it next to its files.
+          - **Windows** — SmartScreen shows a blue or red "Windows protected your PC" screen, and Defender may say it could not scan the file. Both mean the same thing: the app is not code-signed, not that anything was found in it. Choose "More info" -> "Run anyway". The installer needs no administrator rights and puts Gstore in the Start menu; if you took the zip instead, unpack it somewhere outside Downloads and OneDrive and run `Gstore.exe` beside its files.
           - **Linux** — no warning, but the Qt libraries need a desktop session. Extract and run the binary, keeping it next to its files:
 
             ```
