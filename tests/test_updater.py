@@ -124,9 +124,33 @@ def test_this_platform_resolves_to_exactly_one_asset():
     if sys.platform == "darwin":
         assert name in {"Gstore-macos-arm64.dmg", None}
     elif sys.platform.startswith("win"):
-        assert name == "Gstore-windows-x64.zip"
+        # The installer, not the zip: it knows where Gstore lives and
+        # replaces it in place.
+        assert name == "Gstore-windows-x64-setup.exe"
     elif sys.platform.startswith("linux"):
         assert name == "Gstore-linux-x64.tar.gz"
+
+
+def test_every_platform_asks_for_the_asset_the_release_publishes(monkeypatch):
+    """Checked for all three from any one of them.
+
+    The test above only asserts the platform it happens to run on, so a
+    rename could pass on a developer's machine and fail on a release runner
+    -- which is exactly how changing the Windows asset to the installer
+    broke a build after passing locally.
+    """
+    published = {
+        "Gstore-macos-arm64.dmg",
+        "Gstore-windows-x64-setup.exe",
+        "Gstore-linux-x64.tar.gz",
+    }
+    for platform, machine in (
+        ("darwin", "arm64"), ("win32", "AMD64"), ("linux", "x86_64")
+    ):
+        monkeypatch.setattr(download_mod.sys, "platform", platform)
+        monkeypatch.setattr(download_mod.platform, "machine", lambda m=machine: m)
+        name = asset_name()
+        assert name in published, f"{platform} asks for {name!r}, which is not published"
 
 
 def test_intel_macs_are_told_there_is_no_build(monkeypatch):
