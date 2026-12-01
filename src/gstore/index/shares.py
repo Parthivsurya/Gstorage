@@ -92,3 +92,89 @@ class Shares:
             part_count=int(row["part_count"]),
             shared_at=row["shared_at"],
         )
+
+
+@dataclass(frozen=True)
+class FolderShareRow:
+    folder_id: int
+    manifest_file_id: str
+    manifest_account_id: int | None
+    link: str
+    part_count: int
+    file_count: int
+    shared_at: str
+
+
+class FolderShares:
+    """The same record for a shared folder.
+
+    A deliberate near-duplicate of :class:`Shares` rather than a shared base:
+    the two differ only in the key column, and the indirection needed to share
+    the SQL would cost more to read than the eight lines it saves.
+    """
+
+    def __init__(self, db) -> None:
+        self.db = db
+
+    def record(
+        self,
+        folder_id: int,
+        *,
+        manifest_file_id: str,
+        manifest_account_id: int | None,
+        link: str,
+        part_count: int,
+        file_count: int,
+    ) -> None:
+        self.db.conn.execute(
+            "INSERT INTO folder_shares(folder_id, manifest_file_id,"
+            " manifest_account_id, link, part_count, file_count)"
+            " VALUES(?,?,?,?,?,?) "
+            "ON CONFLICT(folder_id) DO UPDATE SET"
+            " manifest_file_id = excluded.manifest_file_id,"
+            " manifest_account_id = excluded.manifest_account_id,"
+            " link = excluded.link,"
+            " part_count = excluded.part_count,"
+            " file_count = excluded.file_count,"
+            " shared_at = datetime('now')",
+            (
+                folder_id, manifest_file_id, manifest_account_id, link,
+                part_count, file_count,
+            ),
+        )
+        self.db.conn.commit()
+
+    def get(self, folder_id: int) -> FolderShareRow | None:
+        row = self.db.conn.execute(
+            "SELECT folder_id, manifest_file_id, manifest_account_id, link,"
+            " part_count, file_count, shared_at FROM folder_shares"
+            " WHERE folder_id = ?",
+            (folder_id,),
+        ).fetchone()
+        return self._row(row) if row else None
+
+    def clear(self, folder_id: int) -> None:
+        self.db.conn.execute(
+            "DELETE FROM folder_shares WHERE folder_id = ?", (folder_id,)
+        )
+        self.db.conn.commit()
+
+    def shared_folder_ids(self) -> set[int]:
+        return {
+            r["folder_id"]
+            for r in self.db.conn.execute(
+                "SELECT folder_id FROM folder_shares"
+            ).fetchall()
+        }
+
+    @staticmethod
+    def _row(row) -> FolderShareRow:
+        return FolderShareRow(
+            folder_id=row["folder_id"],
+            manifest_file_id=row["manifest_file_id"],
+            manifest_account_id=row["manifest_account_id"],
+            link=row["link"],
+            part_count=row["part_count"],
+            file_count=row["file_count"],
+            shared_at=row["shared_at"],
+        )

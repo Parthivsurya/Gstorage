@@ -174,3 +174,17 @@ CREATE TABLE IF NOT EXISTS discarded_parts (
     account_id    INTEGER,
     discarded_at  TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+-- One row per folder that currently has a public link. Separate from `shares`
+-- rather than a `kind` column on it, because the foreign key is the point:
+-- a folder share must die with its folder, and a file share with its file.
+-- One table cannot cascade from two parents.
+CREATE TABLE IF NOT EXISTS folder_shares (
+    folder_id           INTEGER PRIMARY KEY REFERENCES folders(id) ON DELETE CASCADE,
+    manifest_file_id    TEXT NOT NULL,
+    manifest_account_id INTEGER REFERENCES accounts(id) ON DELETE SET NULL,
+    link                TEXT NOT NULL,
+    part_count          INTEGER NOT NULL DEFAULT 0,
+    file_count          INTEGER NOT NULL DEFAULT 0,
+    shared_at           TEXT NOT NULL DEFAULT (datetime('now'))
+);
