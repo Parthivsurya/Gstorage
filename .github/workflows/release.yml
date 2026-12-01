@@ -197,21 +197,19 @@ jobs:
             --repo "${GITHUB_REPOSITORY}" \
             --title "Gstore ${GITHUB_REF_NAME}" \
             --notes-file - <<'NOTES'
-          ## What's new in 0.1.12
+          ## What's new in 0.1.13
 
-          **Share a whole folder with one link.** Sharing worked on one file at a time. Select a folder now and **Share** gives you a single link covering everything inside it — subfolders included, however deeply nested. Whoever you send it to still needs no Gstore account, no Google account and no sign-in.
+          **A shared `.html`, `.svg` or `.xml` file could not be downloaded at all.** It can now.
 
-          They choose where it lands; the folder's name comes from you. Gstore tells them how many files it holds and how big it is before anything downloads, and reports files completed as they arrive — on a folder of hundreds of small files the byte count barely moves, and the file count is what you want to watch.
+          When you open a share link, Gstore asks Google for each piece, and Google sometimes answers with one of its own pages instead of the file — a virus-scan notice, or a message about a download limit. Gstore has to tell the two apart, and it was doing it by looking at the first character: anything starting with `<` was taken for one of Google's pages. That is true of Google's pages, and just as true of your own `index.html`, your `icon.svg`, and any XML you shared. Those files failed with *"Google returned a web page instead of the file"* — when the file **was** a web page.
 
-          **Nothing of the recipient's is overwritten.** If they already have a folder of that name, the download takes the next one — `Project (2)` — the way a browser handles a second copy.
+          Google marks a real download with a header saying so, whatever the file contains; its own pages carry no such header. Gstore reads the headers now and never guesses from content.
 
-          **A file link and a folder link look identical**, on purpose: they paste it and Gstore says what it turned out to be. Links you have already sent are unaffected — a single-file share still uses the old format, so recipients on older versions keep working. A folder link needs 0.1.12 at the other end, and an older Gstore says so plainly rather than half-rebuilding a tree it cannot understand.
+          **Nothing you shared needs re-sharing.** The links were always correct and the files were always there — only the downloading end was at fault. Existing links start working as soon as whoever opens them is on 0.1.13.
 
-          **Before a large folder:** making one public is a request per piece, and a large file is many pieces. A few hundred documents takes seconds; a folder of several very large files takes a while. The count is shown before you commit. And note a shared download still cannot be resumed — on a very large folder, a dropped connection means the recipient starts again.
+          **Clearer answers when Google does refuse.** Gstore used to say a share "may have been withdrawn, or temporarily rate limited" — two unrelated problems in one sentence. It now reads what Google actually said: a download limit (temporary, clears by itself, the link still works) or no longer public (needs sharing again). Anything unrecognised is reported as unrecognised rather than guessed at, and logged either way.
 
-          **Also fixed.** Repair no longer adds Gstore's own share bookkeeping to your file list as entries called `gstore-share.bin`. And removing an account that held nothing but a share's bookkeeping used to leave that share impossible to fully withdraw.
-
-          If you are on 0.1.10 or earlier, [what 0.1.11 fixed](https://gstore.iampkb.dev/release-notes/0.1.11.html) concerns Repair / re-sync and is worth reading.
+          This one matters most for whoever **receives** your links. If you have sent a share containing web pages or icons, the person opening it needs 0.1.13.
 
           ## Downloads
 
