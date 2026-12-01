@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gstore 0.1.12 Release Notes</title>
+<meta name="description" content="Release notes for Gstore 0.1.12 — share a whole folder with one link, subfolders and all.">
+<style>
+  :root {
+    --bg: #ffffff; --fg: #1b1f24; --muted: #5b6672; --rule: #e3e7eb;
+    --accent: #2d4f7c; --code-bg: #f4f6f8;
+    --warn-bg: #fff8e6; --warn-rule: #e0c069; --measure: 46rem;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg:#15181c; --fg:#e6e9ec; --muted:#9aa5b1; --rule:#2b3139;
+      --accent:#8fb6e8; --code-bg:#1e232a; --warn-bg:#2a2418; --warn-rule:#6d5a2a;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg:#15181c; --fg:#e6e9ec; --muted:#9aa5b1; --rule:#2b3139;
+    --accent:#8fb6e8; --code-bg:#1e232a; --warn-bg:#2a2418; --warn-rule:#6d5a2a;
+  }
+  body { background:var(--bg); color:var(--fg); margin:0;
+         padding-block:3rem; padding-inline:1rem;
+         font:16px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+              "Helvetica Neue", Arial, sans-serif; -webkit-font-smoothing:antialiased; }
+  main { max-width:var(--measure); margin:0 auto; }
+  h1 { font-size:2.1rem; line-height:1.2; margin:0 0 .3rem; letter-spacing:-.02em; }
+  h2 { font-size:1.35rem; margin:2.5rem 0 .75rem; padding-top:1.5rem;
+       border-top:1px solid var(--rule); letter-spacing:-.01em; }
+  a { color:var(--accent); }
+  .sub { color:var(--muted); margin:0 0 2rem; }
+  .lede { font-size:1.1rem; }
+  code, pre { font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+              font-size:.875em; }
+  code { background:var(--code-bg); padding:.12em .35em; border-radius:3px; }
+  pre { background:var(--code-bg); padding:.9rem 1rem; border-radius:6px;
+        overflow-x:auto; line-height:1.5; }
+  pre code { background:none; padding:0; }
+  .note { background:var(--warn-bg); border-left:3px solid var(--warn-rule);
+          padding:.85rem 1rem; border-radius:0 5px 5px 0; margin:1.25rem 0; }
+  .note p:first-child { margin-top:0; } .note p:last-child { margin-bottom:0; }
+  .masthead { display:flex; align-items:center; gap:.9rem; margin-bottom:.3rem; }
+  .masthead img { width:56px; height:56px; border-radius:12px; flex:none; }
+  .masthead h1 { margin:0; }
+  @media (max-width:28rem) { .masthead img { width:44px; height:44px; } }
+  footer { margin-top:3.5rem; padding-top:1.5rem; border-top:1px solid var(--rule);
+           color:var(--muted); font-size:.9rem; }
+</style>
+</head>
+<body>
+<main>
+</head>
+<body>
+<main>
+
+<div class="masthead">
+  <img src="../assets/gstore_logo_120.png" alt="" width="120" height="120">
+  <h1>Gstore 0.1.12</h1>
+</div>
+<p class="sub">1 December 2026 &middot; previous release <code>0.1.11</code></p>
+
+<p class="lede">
+  Share a whole folder with one link.
+</p>
+
+<h2>One link, the whole tree</h2>
+
+<p>
+  Sharing worked on one file at a time. Select a folder now and
+  <strong>Share</strong> gives you a single link covering everything inside
+  it &mdash; subfolders included, however deeply nested. The person you send
+  it to still needs no Gstore account, no Google account and no sign-in.
+</p>
+
+<p>
+  They choose where it lands; the folder's name comes from you. Gstore tells
+  them how many files it holds and how big it is before anything downloads,
+  and reports files completed as they arrive &mdash; on a folder of hundreds
+  of small files the byte count barely moves, and the file count is what you
+  actually want to watch.
+</p>
+
+<div class="note">
+  <p>
+    <strong>Nothing of the recipient's is overwritten.</strong> If they
+    already have a folder of that name, the download takes the next one
+    &mdash; <code>Project (2)</code> &mdash; the way a browser handles a
+    second copy. They end up with both.
+  </p>
+</div>
+
+<h2>A link is a link</h2>
+
+<p>
+  A file link and a folder link look identical, on purpose. There is nothing
+  to explain to whoever receives one: they paste it, and Gstore says what it
+  turned out to be.
+</p>
+
+<p>
+  Links you have already sent are unaffected. A single-file share still uses
+  the old format, so recipients on older versions keep working exactly as
+  before. A folder link needs 0.1.12 at the other end, and an older Gstore
+  says so plainly rather than half-rebuilding something it cannot
+  understand.
+</p>
+
+<h2>Before you share a large folder</h2>
+
+<p>
+  Making a folder public is one request per piece, and a large file is many
+  pieces. A few hundred ordinary documents takes seconds; a folder of several
+  very large files can take a good while. The count is shown before you
+  commit to it.
+</p>
+
+<p>
+  Worth knowing: <strong>a shared download still cannot be resumed.</strong>
+  On one file that is an annoyance. On a very large folder it matters more
+  &mdash; if the connection drops, the recipient starts again.
+</p>
+
+<h2>Also fixed</h2>
+
+<ul>
+  <li>Repair no longer adds Gstore's own share bookkeeping to your file list
+      as entries called <code>gstore-share.bin</code>.</li>
+  <li>Removing an account that held nothing but a share's bookkeeping used to
+      leave that share impossible to fully withdraw.</li>
+</ul>
+
+<h2>Upgrading</h2>
+
+<p>
+  Press <strong>Download</strong> on the update notice. If you are on 0.1.10
+  or earlier, read
+  <a href="0.1.11.html">what 0.1.11 fixed</a> first &mdash; it concerns
+  Repair / re-sync and is worth knowing about.
+</p>
+
+<footer>
+  <p>
+    <a href="https://github.com/Parthivsurya/Gstorage/releases/tag/v0.1.12">Release on GitHub</a>
+    &middot; <a href="https://github.com/Parthivsurya/Gstorage/compare/v0.1.11...v0.1.12">Full diff from 0.1.11</a>
+    &middot; <a href="./">All release notes</a>
+    &middot; <a href="../">Gstore</a>
+  </p>
+</footer>
+
+</main>
+</body>
+</html>

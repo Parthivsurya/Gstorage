@@ -126,9 +126,10 @@ rebuilt from wherever the pieces live. Dependency directories like
 Stopping and starting again picks up where it left off rather than beginning
 over.
 
-**Share a file with a link.** Whoever you send it to needs no Gstore, no
-Google account and no sign-in — the file comes straight from Google to them.
-Stop sharing and the link stops working.
+**Share a file, or a whole folder, with one link.** Whoever you send it to
+needs no Gstore, no Google account and no sign-in — it comes straight from
+Google to them. A folder arrives with its subfolders intact, however deeply
+nested. Stop sharing and the link stops working.
 
 **Your Drive stays tidy.** Everything Gstore writes lives in a single `Gstore`
 folder on each account rather than loose in My Drive. **Tidy up my Drive** on
@@ -242,7 +243,7 @@ Markdown file is public unless you add it there.
 
 ## Status
 
-Current version **0.1.11**, for macOS, Windows and Linux. A 20 GB file has been
+Current version **0.1.12**, for macOS, Windows and Linux. A 20 GB file has been
 through it end to end — up through four interruptions, back through another,
 byte-for-byte identical — and a 282-file folder has made the same round trip.
 
