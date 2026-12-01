@@ -161,6 +161,38 @@ class StoragePanel(QWidget):
         self.button_row.addWidget(self.restore_button)
         self.button_row.addStretch()
 
+    def prepare_to_close(self) -> bool:
+        """Stop this tab's background threads before the widget is destroyed.
+
+        Qt delivers QCloseEvent only to top-level windows, so a tab never gets
+        one; MainWindow calls this instead. It matters because a QThread
+        destroyed while still running makes Qt abort the whole process -- the
+        crash reads ``QThread: Destroyed while thread is still running`` and
+        the stack is QWidget::~QWidget -> deleteChildren -> QThread::~QThread.
+
+        FileBrowser had this. This tab did not, and it owns four threads --
+        one of which, the quota refresh, starts on launch. Quitting while
+        usage was still being fetched therefore aborted the app, in every
+        released version, which is what three crash reports on one afternoon
+        turned out to be.
+
+        None of these workers is cancellable, so each is waited out. They are
+        all bounded: a quota refresh and a login are single API calls, and
+        reconcile and tidy are the ones a user chose to start and can see
+        running. Returning True unconditionally -- unlike the file browser's
+        version, this never asks the user anything, because none of this work
+        is theirs to lose.
+        """
+        for worker in (
+            self._quota_worker,
+            self._login_worker,
+            self._reconcile_worker,
+            self._tidy_worker,
+        ):
+            if worker is not None and worker.isRunning():
+                worker.wait(10_000)
+        return True
+
     # -- rendering ------------------------------------------------------------
 
     def reload(self) -> None:

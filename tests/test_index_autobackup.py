@@ -307,3 +307,55 @@ def test_sidecars_never_confuse_the_rotation(db, home):
               if not ab.is_backup_name(p.name)]
 
     assert strays == []
+
+
+# -- quitting during a backup must not abort the process ---------------------
+
+
+def test_every_worker_the_window_owns_is_waited_on_at_close():
+    """A QThread destroyed while running makes Qt call abort().
+
+    Not hypothetical: three crash reports in one afternoon, stack
+    QWidget::~QWidget -> deleteChildren -> QThread::~QThread -> abort, in
+    released builds. FileBrowser had a close hook and said why in its
+    docstring; StoragePanel owned four threads and had none, and the backup
+    worker was then added to MainWindow without being added to its wait list.
+
+    So this checks the shutdown path mentions every `_worker` attribute the
+    window itself declares, and that both tabs get a close hook.
+    """
+    import inspect
+    import re
+
+    from gstore.ui import main_window
+
+    closing = inspect.getsource(main_window.MainWindow.closeEvent)
+    init = inspect.getsource(main_window.MainWindow.__init__)
+    owned = set(re.findall(r"self\.(_\w*worker)\s*[:=]", init))
+
+    assert owned, "found no worker attributes to check -- the regex is wrong"
+    for attr in sorted(owned):
+        assert attr in closing, (
+            f"closeEvent never waits for self.{attr}; a running QThread "
+            "destroyed at shutdown aborts the process"
+        )
+
+
+def test_both_tabs_have_a_close_hook():
+    """Tabs never get a closeEvent of their own, so each needs one."""
+    from gstore.ui.file_browser import FileBrowser
+    from gstore.ui.storage_panel import StoragePanel
+
+    for widget in (FileBrowser, StoragePanel):
+        assert hasattr(widget, "prepare_to_close"), widget.__name__
+
+
+def test_the_window_calls_both_tabs_close_hooks():
+    import inspect
+
+    from gstore.ui import main_window
+
+    closing = inspect.getsource(main_window.MainWindow.closeEvent)
+
+    assert "file_browser.prepare_to_close" in closing
+    assert "storage_panel.prepare_to_close" in closing

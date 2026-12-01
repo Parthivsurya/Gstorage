@@ -404,7 +404,16 @@ class MainWindow(QMainWindow):
         if not self._installing and not self.file_browser.prepare_to_close():
             event.ignore()
             return
+        # The Storage tab owns threads too, and one of them starts on launch.
+        self.storage_panel.prepare_to_close()
         worker = self._update_worker
         if worker is not None and worker.isRunning():
             worker.wait(2000)  # a bounded GET; it will be done or timed out
+        backup = self._backup_worker
+        if backup is not None and backup.isRunning():
+            # Snapshotting the index takes a moment, and quitting during it
+            # destroyed the thread mid-flight and aborted the process --
+            # exactly what the paragraph above describes, repeated because a
+            # new background thread was added without adding it here.
+            backup.wait(5000)
         super().closeEvent(event)
