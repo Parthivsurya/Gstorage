@@ -115,6 +115,67 @@ def _confirm_url(page: bytes, file_id: str) -> str | None:
     return f"{CONFIRM_URL}?{urlencode(query)}"
 
 
+# Pages Drive serves instead of bytes, and what each actually means. The
+# wording is Google's and may change, so an unrecognised page is reported as
+# unrecognised rather than guessed at -- and logged, because the page itself
+# is the only evidence of what went wrong and the first version of this code
+# threw it away. A user then got "withdrawn, or temporarily rate limited",
+# which are wildly different problems with the same unhelpful sentence.
+_INTERSTITIALS: tuple[tuple[bytes, str], ...] = (
+    (
+        b"too many users have viewed or downloaded",
+        "Google is refusing this file for now: too many people have "
+        "downloaded it recently. This is a limit Google puts on public "
+        "files, not a problem with the share \u2014 it clears by itself, "
+        "usually within a day. The link still works.",
+    ),
+    (
+        b"can't view or download this file at this time",
+        "Google will not serve this file at the moment. It is usually a "
+        "temporary limit on how often a public file can be downloaded, and "
+        "it clears by itself. The link still works.",
+    ),
+    (
+        b"Sign in",
+        "Google is asking whoever opens this link to sign in, which means "
+        "the file is no longer public. Share it again to make a new link.",
+    ),
+    (
+        b"access to this item",
+        "Google says this file is not shared publicly any more. Share it "
+        "again to make a new link.",
+    ),
+)
+
+
+def _page_title(page: bytes) -> str:
+    found = re.search(rb"<title>(.*?)</title>", page, re.S)
+    return found.group(1).decode("utf-8", "replace").strip() if found else ""
+
+
+def _describe_interstitial(page: bytes, file_id: str) -> str:
+    """Say what Drive's page actually means, and record it either way."""
+    for needle, message in _INTERSTITIALS:
+        if needle.lower() in page.lower():
+            log.warning(
+                "Drive served an interstitial for %s: %r", file_id,
+                _page_title(page) or needle.decode(),
+            )
+            return message
+
+    # Unknown. Keep the evidence -- without it there is nothing to diagnose
+    # from later, which is exactly the hole this function was written to fill.
+    log.warning(
+        "Drive served an unrecognised page for %s; title=%r first 400 bytes=%r",
+        file_id, _page_title(page), page[:400],
+    )
+    return (
+        "Google returned a web page instead of the file. The share may have "
+        "been withdrawn, or Google may be limiting downloads of it for now. "
+        "The details are in the log."
+    )
+
+
 def _open_public(file_id: str):
     """Open a public file, stepping past the scan page if Drive shows one.
 
@@ -134,10 +195,7 @@ def _open_public(file_id: str):
 
     confirm = _confirm_url(page, file_id)
     if confirm is None:
-        raise ShareUnavailable(
-            "Google returned a web page instead of the file \u2014 the share "
-            "may have been withdrawn, or temporarily rate limited"
-        )
+        raise ShareUnavailable(_describe_interstitial(page, file_id))
 
     response = _open(confirm)
     first = response.read(READ_SIZE)

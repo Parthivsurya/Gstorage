@@ -287,3 +287,60 @@ def test_a_confirm_that_still_returns_a_page_is_not_retried_forever(drive, tmp_p
     drive.store["id-0"] = SCAN_PAGE.replace(b"FILEID", b"id-0")   # loops back
     with pytest.raises(ShareUnavailable, match="even after confirming"):
         download_shared(manifest, tmp_path / "out.bin")
+
+
+# -- what Drive's interstitial actually means --------------------------------
+#
+# When Drive serves HTML with no confirm form, the first version of this code
+# discarded the page and reported "the share may have been withdrawn, or
+# temporarily rate limited" -- two unrelated problems, one sentence, and no
+# record of which had happened. A user hit it and there was nothing to
+# diagnose from. The page is the only evidence; it is now read and kept.
+
+from gstore.share.fetch import _describe_interstitial, _page_title  # noqa: E402
+
+
+def test_the_download_cap_is_named_as_itself():
+    page = (
+        b"<html><title>Google Drive - Quota exceeded</title>Sorry, you can't "
+        b"view or download this file at this time. Too many users have viewed "
+        b"or downloaded this file recently."
+    )
+
+    message = _describe_interstitial(page, "fid")
+
+    assert "too many people have downloaded it" in message
+    assert "clears by itself" in message
+    # The important reassurance: nothing is broken and nothing need be redone.
+    assert "The link still works." in message
+
+
+def test_a_sign_in_page_means_it_is_no_longer_public():
+    page = b"<html><title>Google Drive</title>Sign in to continue"
+
+    message = _describe_interstitial(page, "fid")
+
+    assert "no longer public" in message
+    assert "Share it again" in message
+
+
+def test_an_unrecognised_page_says_so_rather_than_guessing():
+    """Google's wording changes; a wrong confident answer is worse."""
+    message = _describe_interstitial(b"<html><title>New thing</title>", "fid")
+
+    assert "may" in message
+    assert "log" in message
+
+
+def test_the_page_is_logged_so_there_is_something_to_diagnose_from(caplog):
+    with caplog.at_level("WARNING"):
+        _describe_interstitial(b"<html><title>Mystery</title>body", "abc123")
+
+    logged = caplog.text
+    assert "abc123" in logged
+    assert "Mystery" in logged
+
+
+def test_a_title_is_pulled_out_when_there_is_one():
+    assert _page_title(b"<html><title> Spaced </title>") == "Spaced"
+    assert _page_title(b"<html>no title here</html>") == ""
