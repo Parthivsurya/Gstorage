@@ -11,7 +11,6 @@ from datetime import date
 from google.oauth2.credentials import Credentials
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
-    QCheckBox,
     QFileDialog,
     QFrame,
     QHBoxLayout,
@@ -31,7 +30,6 @@ from gstore.db import Database
 from gstore.drive.quota import aggregate
 from gstore.format import human_bytes
 from gstore.index import IndexStore
-from gstore.drive.index_backup import download_backup, list_backups
 from gstore.index.autobackup import write_local
 from gstore.index.backup import InvalidBackup, export_index, import_index
 from gstore.index.merge import compare, merge_backup
@@ -39,7 +37,6 @@ from gstore.ui.account_row import AccountRow
 from gstore.ui.login_worker import LoginWorker
 from gstore.ui.quota_worker import QuotaWorker
 from gstore.ui.reconcile_worker import ReconcileWorker
-from gstore.ui.backup_worker import BackupWorker
 from gstore.ui.tidy_worker import TidyWorker
 
 
@@ -72,7 +69,6 @@ class StoragePanel(QWidget):
         layout.addWidget(self.accounts_title)
         layout.addWidget(self.account_list)
         layout.addLayout(self.button_row)
-        layout.addWidget(self.auto_backup_box)
         layout.addWidget(self.status)
         self.setLayout(layout)
 
@@ -154,24 +150,6 @@ class StoragePanel(QWidget):
         )
         self.restore_button.clicked.connect(self._on_restore_clicked)
 
-        self.restore_drive_button = QPushButton("Restore from Drive…")
-        self.restore_drive_button.setToolTip(
-            "Fetch the newest automatic backup from your linked accounts. "
-            "Use this on a new computer, after signing in."
-        )
-        self.restore_drive_button.clicked.connect(self._on_restore_from_drive)
-
-        # The whole point of an automatic backup is that it happens to people
-        # who would never press a backup button, so it is on unless declined.
-        self.auto_backup_box = QCheckBox("Keep a copy of the index in my Drive")
-        self.auto_backup_box.setToolTip(
-            "Saves the index — the only record of which account each file is "
-            "on — into the Gstore folder of every linked account, so it "
-            "survives this computer. Your sign-ins are never included, so "
-            "restoring on a new machine means signing in again."
-        )
-        self.auto_backup_box.setChecked(config.drive_backup_enabled())
-        self.auto_backup_box.toggled.connect(self._on_auto_backup_toggled)
 
         self.button_row = QHBoxLayout()
         self.button_row.addWidget(self.add_button)
@@ -181,7 +159,6 @@ class StoragePanel(QWidget):
         self.button_row.addWidget(self.tidy_button)
         self.button_row.addWidget(self.backup_button)
         self.button_row.addWidget(self.restore_button)
-        self.button_row.addWidget(self.restore_drive_button)
         self.button_row.addStretch()
 
     # -- rendering ------------------------------------------------------------
@@ -533,84 +510,6 @@ class StoragePanel(QWidget):
         self.accounts_changed.emit()
         self.index_changed.emit()
         return True
-
-    def _on_auto_backup_toggled(self, enabled: bool) -> None:
-        config.set_drive_backup_enabled(enabled)
-        if enabled:
-            self.status.setText("Your index will be copied to your Drive.")
-            # Act on the choice now rather than at the next six-hourly tick:
-            # someone who just turned this on wants a copy to exist.
-            worker = BackupWorker(self, to_drive=True)
-            worker.finished_summary.connect(
-                lambda path, n: self.status.setText(
-                    f"Index copied to {n} account(s)." if n
-                    else "Index copied locally."
-                )
-            )
-            worker.start()
-            self._auto_backup_worker = worker
-        else:
-            self.status.setText(
-                "Gstore will stop copying the index to your Drive. "
-                "Copies already there are left alone."
-            )
-
-    def _on_restore_from_drive(self) -> None:
-        """Fetch the newest automatic backup any linked account holds.
-
-        Newest wins across accounts. Every account gets the same complete
-        index, so they only differ by when each was written -- and the most
-        recent is the one that knows about the most files.
-        """
-        if self.accounts.count() == 0:
-            QMessageBox.information(
-                self,
-                "Sign in first",
-                "Link the Google account that holds your backup, then try "
-                "again.",
-            )
-            return
-
-        best = None   # (name, account_email, file_id, credentials)
-        failures = []
-        for account in self.accounts.list_accounts():
-            try:
-                credentials = self.accounts.get_credentials(account.id)
-                for item in list_backups(credentials):
-                    if best is None or item["name"] > best[0]:
-                        best = (item["name"], account.email, item["id"],
-                                credentials)
-            except Exception as exc:  # noqa: BLE001
-                failures.append(f"{account.email}: {exc}")
-
-        if best is None:
-            QMessageBox.information(
-                self,
-                "No backup found",
-                "None of your linked accounts holds an automatic index "
-                "backup."
-                + ("\n\nCould not check: " + "; ".join(failures)
-                   if failures else ""),
-            )
-            return
-
-        name, email, file_id, credentials = best
-        when = name[len("gstore-index-"):-len(".db")]
-
-        import tempfile
-        from pathlib import Path
-
-        try:
-            staged = Path(tempfile.mkdtemp()) / name
-            download_backup(credentials, file_id, staged)
-        except Exception as exc:  # noqa: BLE001
-            QMessageBox.warning(
-                self, "Could not fetch the backup",
-                f"{type(exc).__name__}: {exc}",
-            )
-            return
-
-        self._apply_backup(staged, f"{email}, saved {when} UTC")
 
     def _on_restore_clicked(self) -> None:
         path, _ = QFileDialog.getOpenFileName(

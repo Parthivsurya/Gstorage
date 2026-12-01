@@ -27,12 +27,29 @@ class InvalidBackup(ValueError):
 
 
 def export_index(db, dest_path: str | Path) -> Path:
-    """Write a consistent snapshot of the index to `dest_path`."""
+    """Write a consistent snapshot of the index to `dest_path`.
+
+    The result is **one self-contained file**. The live index runs in WAL
+    mode and the snapshot inherits it, which means some of the data can sit
+    in a `-wal` sidecar rather than in the `.db` itself -- so a backup copied
+    to a USB stick, emailed, or moved on its own could arrive incomplete,
+    silently. A backup that is not portable is not a backup.
+
+    So the snapshot is checkpointed and switched to a rollback journal before
+    the connection closes, leaving nothing beside it that matters.
+    """
     dest = sqlite3.connect(str(dest_path))
     try:
         db.conn.backup(dest)
+        dest.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        dest.execute("PRAGMA journal_mode=DELETE")
+        dest.commit()
     finally:
         dest.close()
+    # The sidecars are empty by now; leaving them would still invite someone
+    # to copy the .db without them and wonder why nothing matched.
+    for sidecar in ("-wal", "-shm"):
+        Path(str(dest_path) + sidecar).unlink(missing_ok=True)
     return Path(dest_path)
 
 

@@ -197,20 +197,28 @@ def set_index_backup_enabled(enabled: bool) -> None:
         flag.touch()
 
 
+# Copies in the user's own Drive are built and tested but deliberately not
+# switched on yet: they are the half that puts a file outside this machine,
+# and that deserves its own release rather than riding along with local
+# backups. Off unless the marker file below says otherwise, which nothing in
+# the UI currently writes.
+DRIVE_BACKUP_ENABLE_FILENAME = "drive_index_backup.enabled"
+
+
 def drive_backup_enabled() -> bool:
     """Whether to also keep a copy in each linked account's Gstore folder.
 
-    Depends on local backups: the file uploaded is made from the same
-    snapshot, so switching local copies off switches these off too.
+    Opt-in, and depends on local backups: the uploaded file is made from the
+    same snapshot, so switching local copies off switches these off too.
     """
     if not index_backup_enabled():
         return False
-    return not (data_dir() / DRIVE_BACKUP_FLAG_FILENAME).exists()
+    return (data_dir() / DRIVE_BACKUP_ENABLE_FILENAME).exists()
 
 
 def set_drive_backup_enabled(enabled: bool) -> None:
-    flag = data_dir() / DRIVE_BACKUP_FLAG_FILENAME
+    flag = data_dir() / DRIVE_BACKUP_ENABLE_FILENAME
     if enabled:
-        flag.unlink(missing_ok=True)
-    else:
         flag.touch()
+    else:
+        flag.unlink(missing_ok=True)

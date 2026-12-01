@@ -211,11 +211,27 @@ def test_reconcile_leaves_an_index_backup_alone():
 # -- the setting -------------------------------------------------------------
 
 
-def test_backups_are_on_by_default(tmp_path, monkeypatch):
+def test_local_backups_are_on_by_default(tmp_path, monkeypatch):
+    """The people most likely to lose an index are the least likely to have
+    turned a backup on."""
     import gstore.config as cfg
     monkeypatch.setattr(cfg, "data_dir", lambda: tmp_path)
 
     assert cfg.index_backup_enabled()
+
+
+def test_the_drive_copy_is_off_until_asked_for(tmp_path, monkeypatch):
+    """Built and tested, deliberately not switched on yet.
+
+    It is the half that puts a file outside the user's machine, which
+    deserves its own release rather than riding along with local backups.
+    """
+    import gstore.config as cfg
+    monkeypatch.setattr(cfg, "data_dir", lambda: tmp_path)
+
+    assert not cfg.drive_backup_enabled()
+
+    cfg.set_drive_backup_enabled(True)
     assert cfg.drive_backup_enabled()
 
 
@@ -226,6 +242,7 @@ def test_turning_local_copies_off_turns_the_drive_copy_off_too(
     is nothing to upload, so the weaker setting cannot outlive the stronger."""
     import gstore.config as cfg
     monkeypatch.setattr(cfg, "data_dir", lambda: tmp_path)
+    cfg.set_drive_backup_enabled(True)
 
     cfg.set_index_backup_enabled(False)
 
@@ -233,11 +250,60 @@ def test_turning_local_copies_off_turns_the_drive_copy_off_too(
     assert not cfg.drive_backup_enabled()
 
 
-def test_the_drive_copy_can_be_declined_on_its_own(tmp_path, monkeypatch):
-    import gstore.config as cfg
-    monkeypatch.setattr(cfg, "data_dir", lambda: tmp_path)
+# -- a backup must be one portable file --------------------------------------
+#
+# The live index runs in WAL mode and a snapshot inherits it, so some of the
+# data can sit in a `-wal` sidecar rather than in the `.db`. A user copying
+# the `.db` alone to a USB stick, or emailing it, then gets an incomplete
+# backup and no indication that anything is missing. A backup that is not
+# portable is not a backup.
 
-    cfg.set_drive_backup_enabled(False)
 
-    assert cfg.index_backup_enabled()
-    assert not cfg.drive_backup_enabled()
+def test_a_backup_is_a_single_file(db, home):
+    ab.write_local(db)
+
+    produced = sorted(p.suffix for p in ab.backups_dir().iterdir())
+
+    assert produced == [".db"], produced
+
+
+def test_a_backup_does_not_depend_on_a_sidecar(db, home, tmp_path):
+    """The real test: move only the .db, as a person would."""
+    import shutil
+    import sqlite3
+
+    written = ab.write_local(db)
+    elsewhere = tmp_path / "usb"
+    elsewhere.mkdir()
+    shutil.copy(written, elsewhere / "snap.db")
+
+    conn = sqlite3.connect(f"file:{elsewhere / 'snap.db'}?mode=ro", uri=True)
+    try:
+        assert conn.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+        assert conn.execute("SELECT count(*) FROM accounts").fetchone()[0] == 2
+    finally:
+        conn.close()
+
+
+def test_a_backup_is_not_left_in_wal_mode(db, home):
+    import sqlite3
+
+    written = ab.write_local(db)
+
+    conn = sqlite3.connect(f"file:{written}?mode=ro", uri=True)
+    try:
+        assert conn.execute("PRAGMA journal_mode").fetchone()[0] != "wal"
+    finally:
+        conn.close()
+
+
+def test_sidecars_never_confuse_the_rotation(db, home):
+    """`-wal`/`-shm` do not match the backup name pattern, so if they were
+    left behind they would accumulate forever, never rotated away."""
+    for _ in range(3):
+        ab.write_local(db)
+
+    strays = [p.name for p in ab.backups_dir().iterdir()
+              if not ab.is_backup_name(p.name)]
+
+    assert strays == []
