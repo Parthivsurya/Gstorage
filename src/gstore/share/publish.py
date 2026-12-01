@@ -29,7 +29,14 @@ from googleapiclient.http import MediaIoBaseUpload
 
 from gstore.drive.rate_limit import execute_with_backoff
 from gstore.drive.service import drive_service
-from gstore.share.manifest import Manifest, Part, encode_link, new_key
+from gstore.share.manifest import (
+    Entry,
+    FolderManifest,
+    Manifest,
+    Part,
+    encode_link,
+    new_key,
+)
 
 log = logging.getLogger(__name__)
 
@@ -55,6 +62,7 @@ class ShareResult:
     manifest_file_id: str
     manifest_account_id: int
     part_count: int
+    file_count: int = 1
 
 
 def grant_public(credentials: Credentials, drive_file_id: str) -> None:
@@ -277,3 +285,147 @@ def unshare_file(
         on_progress=on_progress,
     )
     log.info("withdrew the share for %r", file_row.name)
+
+
+def _folder_entries(
+    index, folder_row
+) -> tuple[list[Entry], list[tuple[int, str]]]:
+    """Build a folder's manifest entries, and the pieces to make public.
+
+    Refuses the whole folder if any file in it is not ready, naming a few.
+    A share that quietly leaves files out hands the recipient a tree that
+    looks complete and is not, and they have no way to know -- whereas the
+    sender can fix an unavailable file and share again.
+    """
+    walked = index.walk_folder(folder_row.id)
+    if not walked:
+        raise NotShareable(
+            "this folder has nothing in it to share"
+        )
+
+    entries: list[Entry] = []
+    pieces: list[tuple[int, str]] = []
+    unready: list[str] = []
+
+    for path, file_row in walked:
+        try:
+            file_pieces = _pieces_of(index, file_row)
+        except NotShareable:
+            unready.append(path)
+            continue
+        pieces.extend(file_pieces)
+        entries.append(
+            Entry(
+                path=path,
+                size_bytes=file_row.size_bytes,
+                md5=file_row.md5,
+                parts=_parts_of(index, file_row),
+            )
+        )
+
+    if unready:
+        shown = ", ".join(unready[:3])
+        more = f" and {len(unready) - 3} more" if len(unready) > 3 else ""
+        raise NotShareable(
+            f"{len(unready)} file(s) in this folder are not available yet: "
+            f"{shown}{more}. Re-link the account that holds them, or run "
+            "Repair / re-sync, then share again."
+        )
+    return entries, pieces
+
+
+def share_folder(
+    index,
+    folder_row,
+    credentials_for: CredentialsFor,
+    *,
+    should_stop: Callable[[], bool] | None = None,
+    on_progress: Callable[[int, int], None] | None = None,
+    parent_for: Callable[[int], str | None] | None = None,
+) -> ShareResult:
+    """Make every file under a folder readable by anyone with one link.
+
+    The same two steps as a single file, over more pieces: mark each one
+    public, then write one manifest describing the whole tree. Progress is
+    reported over the total piece count across every file, not per file, so a
+    folder of three hundred small files moves a bar smoothly instead of
+    jumping.
+    """
+    entries, pieces = _folder_entries(index, folder_row)
+
+    log.info(
+        "sharing folder %r as %d file(s), %d piece(s)",
+        folder_row.name, len(entries), len(pieces),
+    )
+    _apply_to_every_piece(
+        pieces,
+        credentials_for,
+        grant_public,
+        should_stop=should_stop,
+        on_progress=on_progress,
+    )
+
+    manifest = FolderManifest(name=folder_row.name, entries=tuple(entries))
+    key = new_key()
+    manifest_account_id = pieces[0][0]
+    credentials = credentials_for(manifest_account_id)
+    manifest_id = upload_manifest(
+        credentials,
+        manifest.seal(key),
+        parent_for(manifest_account_id) if parent_for is not None else None,
+    )
+    grant_public(credentials, manifest_id)
+
+    log.info("shared folder %r; manifest %s", folder_row.name, manifest_id)
+    return ShareResult(
+        link=encode_link(manifest_id, key),
+        manifest_file_id=manifest_id,
+        manifest_account_id=manifest_account_id,
+        part_count=len(pieces),
+        file_count=len(entries),
+    )
+
+
+def unshare_folder(
+    index,
+    folder_row,
+    credentials_for: CredentialsFor,
+    *,
+    manifest_file_id: str | None = None,
+    manifest_account_id: int | None = None,
+    should_stop: Callable[[], bool] | None = None,
+    on_progress: Callable[[int, int], None] | None = None,
+) -> None:
+    """Withdraw a folder share: drop the manifest, then unshare every piece.
+
+    Unlike sharing, this does not refuse a folder containing an unavailable
+    file. Withdrawing access is the safe direction, and a file that cannot be
+    reached cannot be un-shared anyway; stopping because of one would leave
+    every other file in the folder public.
+    """
+    if manifest_file_id and manifest_account_id is not None:
+        credentials = credentials_for(manifest_account_id)
+        try:
+            service = drive_service(credentials)
+            execute_with_backoff(
+                service.files().delete(fileId=manifest_file_id).execute
+            )
+        except HttpError as exc:
+            if exc.resp.status != 404:
+                raise
+
+    pieces: list[tuple[int, str]] = []
+    for _path, file_row in index.walk_folder(folder_row.id):
+        try:
+            pieces.extend(_pieces_of(index, file_row))
+        except NotShareable:
+            continue
+
+    _apply_to_every_piece(
+        pieces,
+        credentials_for,
+        revoke_public,
+        should_stop=should_stop,
+        on_progress=on_progress,
+    )
+    log.info("withdrew the share for folder %r", folder_row.name)
