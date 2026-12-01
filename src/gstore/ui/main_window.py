@@ -11,7 +11,7 @@ import sys
 import webbrowser
 from pathlib import Path
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
@@ -25,9 +25,11 @@ from PySide6.QtWidgets import (
 )
 
 from gstore import __version__, config
+from gstore.applog import get as get_logger
 from gstore.db import Database
 from gstore.index import IndexStore
 from gstore.ui.about_dialog import AboutDialog
+from gstore.ui.backup_worker import BackupWorker
 from gstore.ui.file_browser import FileBrowser
 from gstore.ui.storage_panel import StoragePanel
 from gstore.ui.update_download_worker import UpdateDownloadWorker
@@ -35,6 +37,8 @@ from gstore.ui.update_progress_dialog import UpdateProgressDialog
 from gstore.ui.update_worker import UpdateWorker
 from gstore.updater.download import asset_name
 from gstore.updater.install import InstallError, begin_install, can_install
+
+log = get_logger(__name__)
 
 
 class MainWindow(QMainWindow):
@@ -88,7 +92,57 @@ class MainWindow(QMainWindow):
         # so the close path does not ask about transfers a second time.
         self._installing = False
         self._pending_release = None
+        self._backup_worker: BackupWorker | None = None
         self._start_update_check()
+        self._start_backups()
+
+    # -- automatic index backups ----------------------------------------------
+    #
+    # The index is the only record of which account each file is stored on.
+    # Losing it leaves the files in Drive with nothing that knows where they
+    # are, so copies are made without being asked -- see
+    # gstore.index.autobackup for what goes where, and why a copy that leaves
+    # this machine carries no credentials.
+
+    # Long enough that it is never what the user notices, short enough that a
+    # session running all day is not represented by one snapshot from when it
+    # started.
+    BACKUP_INTERVAL_MS = 6 * 60 * 60 * 1000
+
+    # The first one waits: launch is already doing an update check and a quota
+    # refresh, and a backup is the least urgent of the three.
+    BACKUP_FIRST_DELAY_MS = 30 * 1000
+
+    def _start_backups(self) -> None:
+        if not config.index_backup_enabled():
+            return
+        QTimer.singleShot(self.BACKUP_FIRST_DELAY_MS, self._run_backup)
+        timer = QTimer(self)
+        timer.timeout.connect(self._run_backup)
+        timer.start(self.BACKUP_INTERVAL_MS)
+        self._backup_timer = timer
+
+    def _run_backup(self) -> None:
+        # Never two at once, and never while the user is being asked to
+        # install an update -- the process is about to be replaced.
+        if self._backup_worker is not None or self._installing:
+            return
+        if not config.index_backup_enabled():
+            return
+        worker = BackupWorker(self)
+        worker.finished_summary.connect(self._on_backup_done)
+        worker.finished.connect(self._on_backup_finished)
+        self._backup_worker = worker
+        worker.start()
+
+    def _on_backup_done(self, path: str, accounts: int) -> None:
+        # Deliberately silent. This is housekeeping; the log is where it
+        # belongs, not in front of someone mid-transfer.
+        if path:
+            log.info("index backed up (%d account(s) also hold a copy)", accounts)
+
+    def _on_backup_finished(self) -> None:
+        self._backup_worker = None
 
     def _on_about(self) -> None:
         AboutDialog(self).exec()

@@ -99,6 +99,35 @@ None of this is transmitted to the developer or to any third party.
   a backup moved to another machine cannot be used to access your accounts —
   but treat it as sensitive and store it somewhere you control.
 
+### Automatic index backups
+
+Gstore keeps copies of the index without being asked, because the index is the
+only record of which account each of your files is stored on. Lose it and the
+files are still in Drive, with nothing left that knows where.
+
+- **On this computer.** A rotating set of the last seven snapshots is kept in
+  the application-data directory listed above. These are complete copies and
+  include the **encrypted** OAuth tokens, exactly like a backup you make by
+  hand. They never leave your machine.
+- **In your own Google Drive.** A copy is also written into the `Gstore` folder
+  of every account you have linked, so your index survives this computer
+  failing. **These copies contain no sign-in credentials at all.** Every stored
+  token is removed before upload, the file is rewritten so the removed data is
+  not merely unreferenced, and the result is checked — if any credential were
+  still present, the upload is refused rather than attempted. The consequence
+  is deliberate: restoring from one of these on a new machine means signing in
+  to your accounts again.
+
+These copies go only to **your own Google accounts**, the same ones already
+holding your files. Nothing is sent to the author or to any third party, and
+Gstore still runs no server of its own.
+
+You can switch the Drive copies off with **Keep a copy of the index in my
+Drive** on the Storage tab. Turning off local index backups turns the Drive
+copies off too, since the uploaded file is made from the local snapshot.
+Copies already in your Drive are left where they are; delete them yourself if
+you want them gone.
+
 ## Sharing a file by link
 
 Gstore can turn a stored file into a link that anyone can download it with.

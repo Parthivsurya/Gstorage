@@ -28,6 +28,7 @@ from gstore.auth.accounts import AccountStore
 from gstore.db import Database
 from gstore.drive.chunk_upload import PART_MARKER
 from gstore.drive.delete import trash_drive_file
+from gstore.drive.index_backup import is_backup_file
 from gstore.drive.reconcile import list_app_files
 from gstore.index import IndexStore
 from gstore.index.pending_chunks import DiscardedParts, PendingChunks
@@ -128,6 +129,11 @@ class ReconcileWorker(QThread):
                 handled: set[str] = set()
                 for drive_id, meta in drive_files.items():
                     if drive_id in protected:
+                        continue
+
+                    # Gstore's own index backups, like its share manifests,
+                    # are bookkeeping rather than the user's files.
+                    if is_backup_file(meta.get("name", "")):
                         continue
 
                     verdict = classify_part(

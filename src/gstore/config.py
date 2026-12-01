@@ -166,3 +166,51 @@ def skip_version(version: str) -> None:
     path = data_dir() / SKIPPED_VERSIONS_FILENAME
     versions = skipped_versions() | {version.strip()}
     path.write_text("\n".join(sorted(versions)) + "\n")
+
+
+# Automatic index backups.
+#
+# The index is the only record of which account each file is stored on, so a
+# lost index means files that are still in Drive with nothing left that knows
+# where. Copies are therefore made without being asked: a rotating set here,
+# and one in each linked account's Gstore folder.
+#
+# The Drive copies carry no credentials -- they are stripped and the result
+# verified before anything is uploaded -- so restoring from one means signing
+# in again. On by default, because the people most likely to lose an index
+# are the least likely to have turned a backup on. Switching either off
+# leaves a marker file here, like the update check.
+INDEX_BACKUP_FLAG_FILENAME = "index_backup.disabled"
+DRIVE_BACKUP_FLAG_FILENAME = "drive_index_backup.disabled"
+
+
+def index_backup_enabled() -> bool:
+    """Whether to keep automatic local copies of the index."""
+    return not (data_dir() / INDEX_BACKUP_FLAG_FILENAME).exists()
+
+
+def set_index_backup_enabled(enabled: bool) -> None:
+    flag = data_dir() / INDEX_BACKUP_FLAG_FILENAME
+    if enabled:
+        flag.unlink(missing_ok=True)
+    else:
+        flag.touch()
+
+
+def drive_backup_enabled() -> bool:
+    """Whether to also keep a copy in each linked account's Gstore folder.
+
+    Depends on local backups: the file uploaded is made from the same
+    snapshot, so switching local copies off switches these off too.
+    """
+    if not index_backup_enabled():
+        return False
+    return not (data_dir() / DRIVE_BACKUP_FLAG_FILENAME).exists()
+
+
+def set_drive_backup_enabled(enabled: bool) -> None:
+    flag = data_dir() / DRIVE_BACKUP_FLAG_FILENAME
+    if enabled:
+        flag.unlink(missing_ok=True)
+    else:
+        flag.touch()
