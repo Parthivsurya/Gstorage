@@ -38,20 +38,39 @@ def _wrapped(text: str, *, muted: bool = False) -> QLabel:
 class ShareConfirmDialog(QDialog):
     """Explain what a share actually does, then ask."""
 
-    def __init__(self, name: str, size_bytes: int, part_count: int, parent=None):
+    def __init__(
+        self,
+        name: str,
+        size_bytes: int,
+        part_count: int,
+        parent=None,
+        *,
+        file_count: int = 1,
+    ):
         super().__init__(parent)
-        self.setWindowTitle("Share this file?")
+        folder = file_count > 1
+        self.setWindowTitle("Share this folder?" if folder else "Share this file?")
         self.setMinimumWidth(460)
 
-        pieces = (
-            f"Its {part_count} pieces will be made readable"
-            if part_count > 1
-            else "It will be made readable"
-        )
+        if folder:
+            # The piece count matters here for a different reason than on a
+            # single file: it is how long this will take. Each piece is one
+            # permission call, and a folder can be thousands of them.
+            pieces = (
+                f"All {file_count:,} files in it — {part_count:,} pieces — "
+                "will be made readable"
+            )
+        elif part_count > 1:
+            pieces = f"Its {part_count} pieces will be made readable"
+        else:
+            pieces = "It will be made readable"
 
         layout = QVBoxLayout()
         layout.addWidget(_wrapped(f"<b>{name}</b>"))
-        layout.addWidget(_wrapped(human_bytes(size_bytes), muted=True))
+        summary = human_bytes(size_bytes)
+        if folder:
+            summary = f"{file_count:,} files · {summary}"
+        layout.addWidget(_wrapped(summary, muted=True))
         layout.addSpacing(10)
         layout.addWidget(
             _wrapped(
@@ -85,7 +104,16 @@ class ShareConfirmDialog(QDialog):
 class ShareLinkDialog(QDialog):
     """Show a live link, offer to copy it, and offer to withdraw it."""
 
-    def __init__(self, name: str, link: str, part_count: int, shared_at=None, parent=None):
+    def __init__(
+        self,
+        name: str,
+        link: str,
+        part_count: int,
+        shared_at=None,
+        parent=None,
+        *,
+        file_count: int = 1,
+    ):
         super().__init__(parent)
         self.setWindowTitle("Share link")
         self.setMinimumWidth(560)
@@ -95,6 +123,8 @@ class ShareLinkDialog(QDialog):
         layout.addWidget(_wrapped(f"<b>{name}</b> is shared."))
 
         detail = f"{part_count} piece{'s' if part_count != 1 else ''}"
+        if file_count > 1:
+            detail = f"{file_count:,} files · {detail}"
         if shared_at:
             detail += f" · shared {shared_at}"
         layout.addWidget(_wrapped(detail, muted=True))

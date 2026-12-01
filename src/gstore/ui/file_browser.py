@@ -38,7 +38,8 @@ from gstore import config
 from gstore.format import human_bytes, human_duration, human_rate
 from gstore.local_tree import SKIPPED_DEPENDENCY, scan_folder
 from gstore.index import FileEntry, IndexStore
-from gstore.index.shares import Shares
+from gstore.index.shares import FolderShares, Shares
+from gstore.share.manifest import FolderManifest
 from gstore.ui.delete_worker import DeleteWorker
 from gstore.ui.download_worker import DownloadWorker
 from gstore.ui.drive_download_worker import DriveDownloadWorker
@@ -50,7 +51,12 @@ from gstore.ui.share_dialog import (
     ShareLinkDialog,
 )
 from gstore.ui.share_download_worker import ResolveShareWorker, ShareDownloadWorker
-from gstore.ui.share_worker import ShareWorker, UnshareWorker
+from gstore.ui.share_worker import (
+    ShareFolderWorker,
+    ShareWorker,
+    UnshareFolderWorker,
+    UnshareWorker,
+)
 from gstore.ui.thumbnail_worker import ThumbnailWorker
 from gstore.ui.folder_download_worker import FolderDownloadWorker
 from gstore.ui.folder_upload_worker import FolderUploadWorker
@@ -110,6 +116,7 @@ class FileBrowser(QWidget):
         self._drive_trash_worker: DriveTrashWorker | None = None
         self._trashing: ScanRow | None = None  # row being moved to Trash
         self.shares = Shares(index.db)
+        self.folder_shares = FolderShares(index.db)
         self._share_worker: ShareWorker | None = None
         self._unshare_worker: UnshareWorker | None = None
         self._resolve_worker: ResolveShareWorker | None = None
@@ -117,6 +124,7 @@ class FileBrowser(QWidget):
         # Files with a live link, refreshed with the listing so the marker in
         # the list and the button label cannot disagree with the database.
         self._shared_ids: set[int] = set()
+        self._shared_folder_ids: set[int] = set()
         self._sharing: tuple[int, str] | None = None  # (file id, name) in flight
 
         self._view_mode = _VIEW_LIST
@@ -164,8 +172,8 @@ class FileBrowser(QWidget):
         self.delete_button.clicked.connect(self._on_delete)
         self.share_button = QPushButton("Share")
         self.share_button.setToolTip(
-            "Create a link anyone can download this file with — no Gstore "
-            "account, no Google account, no sign-in."
+            "Create a link anyone can download this file or folder with — no "
+            "Gstore account, no Google account, no sign-in."
         )
         self.share_button.clicked.connect(self._on_share)
         self.open_link_button = QPushButton("Open link…")
@@ -303,6 +311,7 @@ class FileBrowser(QWidget):
         # button's label both come from this, and a stale set would show a
         # file as shared after it had been withdrawn.
         self._shared_ids = self.shares.shared_file_ids()
+        self._shared_folder_ids = self.folder_shares.shared_folder_ids()
         self._render_breadcrumb()
         self._render_entries()
         self._update_buttons()
@@ -368,8 +377,12 @@ class FileBrowser(QWidget):
         files = self.index.list_files(self.current_parent_id)
 
         for folder in folders:
+            # The same link marker a shared file gets: a folder with a live
+            # link is public, and that has to be visible without opening it.
+            mark = "  🔗" if folder.id in self._shared_folder_ids else ""
             self._add_entry(
-                f"📁  {folder.name}", folder.name, _FOLDER, folder.id, is_folder=True
+                f"📁  {folder.name}{mark}",
+                folder.name, _FOLDER, folder.id, is_folder=True,
             )
         for entry in files:
             self._add_entry(
@@ -684,7 +697,9 @@ class FileBrowser(QWidget):
 
         # Sharing needs the same reachable bytes a download does: a file whose
         # account is unlinked cannot have its pieces made public.
-        already_shared = is_file and selection[1] in self._shared_ids
+        already_shared = selection is not None and selection[1] in (
+            self._shared_ids if is_file else self._shared_folder_ids
+        )
         self.share_button.setEnabled((downloadable or already_shared) and not busy)
         self.share_button.setText("Shared…" if already_shared else "Share")
         self.open_link_button.setEnabled(not busy)
@@ -1269,7 +1284,10 @@ class FileBrowser(QWidget):
         if self._busy() or self._scanning:
             return
         selection = self._selected()
-        if selection is None or selection[0] != _FILE:
+        if selection is None:
+            return
+        if selection[0] == _FOLDER:
+            self._share_folder(selection[1])
             return
 
         file_id = selection[1]
@@ -1301,6 +1319,100 @@ class FileBrowser(QWidget):
         self._begin_transfer("Creating the link…", determinate=part_count > 1)
         worker.start()
 
+    def _share_folder(self, folder_id: int) -> None:
+        """Create one link for every file under a folder."""
+        folder = self.index.get_folder(folder_id)
+        if folder is None:
+            return
+
+        existing = self.folder_shares.get(folder_id)
+        if existing is not None:
+            self._show_folder_share_link(folder.name, existing)
+            return
+
+        try:
+            walked = self.index.walk_folder(folder_id)
+        except ValueError as exc:
+            QMessageBox.warning(self, "Too much to share", str(exc))
+            return
+        if not walked:
+            QMessageBox.information(
+                self,
+                "Nothing to share",
+                "This folder has no files in it. Sharing it would produce a "
+                "link to nothing.",
+            )
+            return
+
+        total_bytes = sum(entry.size_bytes for _path, entry in walked)
+        part_count = sum(
+            (entry.chunk_count if entry.is_chunked else 1)
+            for _path, entry in walked
+        )
+        confirm = ShareConfirmDialog(
+            folder.name, total_bytes, part_count, self,
+            file_count=len(walked),
+        )
+        if confirm.exec() != QDialog.DialogCode.Accepted:
+            return
+
+        worker = ShareFolderWorker(folder_id, self)
+        worker.progress.connect(self._on_share_progress)
+        worker.succeeded.connect(self._on_folder_share_succeeded)
+        worker.failed.connect(self._on_share_failed)
+        worker.cancelled.connect(self._on_share_cancelled)
+        worker.finished.connect(self._on_share_finished)
+        self._share_worker = worker
+        self._sharing = (folder_id, folder.name)
+        self._begin_transfer("Creating the link…", determinate=part_count > 1)
+        worker.start()
+
+    def _on_folder_share_succeeded(
+        self, link: str, _manifest_id: str, _account_id: int,
+        part_count: int, file_count: int,
+    ) -> None:
+        folder_id, name = self._sharing or (None, "This folder")
+        self.transfer_status.setText(
+            f"{file_count:,} files shared as {part_count:,} pieces."
+        )
+        if folder_id is not None:
+            self._shared_folder_ids = self.folder_shares.shared_folder_ids()
+            self.refresh()
+            row = self.folder_shares.get(folder_id)
+            if row is not None:
+                self._show_folder_share_link(name, row)
+
+    def _show_folder_share_link(self, name: str, row) -> None:
+        dialog = ShareLinkDialog(
+            name, row.link, row.part_count, row.shared_at, self,
+            file_count=row.file_count,
+        )
+        dialog.exec()
+        if dialog.stop_requested:
+            self._stop_sharing_folder(row.folder_id, name)
+
+    def _stop_sharing_folder(self, folder_id: int, name: str) -> None:
+        if self._busy():
+            return
+        worker = UnshareFolderWorker(folder_id, self)
+        worker.progress.connect(
+            lambda done, total: self._set_transfer_message(
+                f"Making piece {done} of {total} private…"
+            )
+        )
+        worker.succeeded.connect(self._on_unshare_folder_succeeded)
+        worker.failed.connect(self._on_unshare_failed)
+        worker.cancelled.connect(self._on_unshare_cancelled)
+        worker.finished.connect(self._on_unshare_finished)
+        self._unshare_worker = worker
+        self._begin_transfer("Stopping the share…", determinate=False)
+        worker.start()
+
+    def _on_unshare_folder_succeeded(self) -> None:
+        self.transfer_status.setText("The link no longer works.")
+        self._shared_folder_ids = self.folder_shares.shared_folder_ids()
+        self.refresh()
+
     def _on_share_progress(self, done: int, total: int) -> None:
         if total:
             self.transfer_bar.setValue(int(done / total * 1000))
@@ -1309,6 +1421,7 @@ class FileBrowser(QWidget):
     def _on_share_succeeded(self, link: str, manifest_id: str, account_id: int, parts: int) -> None:
         self.transfer_status.setText("Link created.")
         self._shared_ids = self.shares.shared_file_ids()
+        self._shared_folder_ids = self.folder_shares.shared_folder_ids()
         if self._sharing is None:
             return
         file_id, name = self._sharing
@@ -1407,8 +1520,33 @@ class FileBrowser(QWidget):
         self._update_buttons()
 
     def _on_share_resolved(self, manifest) -> None:
-        # Name and size first: choosing where to put a file before knowing how
-        # big it is, or what it is called, is asking the user to decide blind.
+        # Name and size first: choosing where to put something before knowing
+        # how big it is, or what it is called, is asking the user to decide
+        # blind. A folder link and a file link look identical until the
+        # manifest is read, so this is also where the recipient finds out
+        # which they were sent.
+        if isinstance(manifest, FolderManifest):
+            proceed = QMessageBox.question(
+                self,
+                "Download this folder?",
+                f"<b>{manifest.name}</b><br>{manifest.file_count:,} files · "
+                f"{human_bytes(manifest.size_bytes)} · stored as "
+                f"{manifest.part_count:,} pieces<br><br>Download it now?",
+                QMessageBox.StandardButton.Cancel | QMessageBox.StandardButton.Ok,
+                QMessageBox.StandardButton.Ok,
+            )
+            if proceed != QMessageBox.StandardButton.Ok:
+                return
+            # A directory, not a filename: the folder's own name comes from
+            # the manifest, so the recipient picks only where it goes.
+            dest = QFileDialog.getExistingDirectory(
+                self, f"Where should “{manifest.name}” go?"
+            )
+            if not dest:
+                return
+            self._start_share_download(manifest, dest, folder=True)
+            return
+
         pieces = (
             f"{len(manifest.parts)} pieces" if manifest.is_split else "a single file"
         )
@@ -1427,12 +1565,23 @@ class FileBrowser(QWidget):
         if not dest:
             return
 
+        self._start_share_download(manifest, dest, folder=False)
+
+    def _start_share_download(self, manifest, dest: str, *, folder: bool) -> None:
         worker = ShareDownloadWorker(manifest, dest, self)
         worker.progress.connect(self._on_share_download_progress)
         worker.succeeded.connect(self._on_share_download_succeeded)
         worker.failed.connect(self._on_share_download_failed)
         worker.cancelled.connect(self._on_share_download_cancelled)
         worker.finished.connect(self._on_share_download_finished)
+        if folder:
+            # Bytes alone read as stalled on a folder of many small files;
+            # the file count is what visibly moves.
+            worker.file_done.connect(
+                lambda path, done, total: self._set_transfer_message(
+                    f"Saved {done:,} of {total:,} files…"
+                )
+            )
         self._share_download_worker = worker
         self._begin_transfer(
             "Downloading…", determinate=True, total_bytes=manifest.size_bytes

@@ -14,8 +14,18 @@ from __future__ import annotations
 from PySide6.QtCore import QThread, Signal
 
 from gstore.applog import get as get_logger
-from gstore.share.fetch import ShareUnavailable, download_shared, load_manifest
-from gstore.share.manifest import InvalidLink, InvalidManifest, decode_link
+from gstore.share.fetch import (
+    ShareUnavailable,
+    download_shared,
+    download_shared_folder,
+    load_manifest,
+)
+from gstore.share.manifest import (
+    FolderManifest,
+    InvalidLink,
+    InvalidManifest,
+    decode_link,
+)
 
 log = get_logger(__name__)
 
@@ -48,7 +58,12 @@ class ResolveShareWorker(QThread):
 
 
 class ShareDownloadWorker(QThread):
-    """Rebuild a shared file at a chosen destination."""
+    """Rebuild a shared file, or a shared folder, at a chosen destination.
+
+    Which one is decided by the manifest rather than by the caller: the two
+    kinds of link are indistinguishable until one is read, so the worker that
+    reads it is the right place to branch.
+    """
 
     # qint64: a shared file is as large as any other, and Signal(int) is a
     # 32-bit C++ int — a 20 GB total wraps to a negative number.
@@ -56,6 +71,8 @@ class ShareDownloadWorker(QThread):
     succeeded = Signal(str)
     failed = Signal(str)
     cancelled = Signal()
+    # path, number done, total -- only a folder emits these.
+    file_done = Signal(str, int, int)
 
     def __init__(self, manifest, dest_path: str, parent=None) -> None:
         super().__init__(parent)
@@ -68,6 +85,20 @@ class ShareDownloadWorker(QThread):
 
     def run(self) -> None:
         try:
+            if isinstance(self.manifest, FolderManifest):
+                landed = download_shared_folder(
+                    self.manifest,
+                    self.dest_path,
+                    should_stop=lambda: self._stop,
+                    on_progress=lambda done, total: self.progress.emit(
+                        done, total
+                    ),
+                    on_file=lambda path, done, total: self.file_done.emit(
+                        path, done, total
+                    ),
+                )
+                self.succeeded.emit(str(landed))
+                return
             download_shared(
                 self.manifest,
                 self.dest_path,
