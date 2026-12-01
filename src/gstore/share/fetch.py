@@ -329,8 +329,8 @@ def download_shared_folder(
     say "41 of 282" alongside the bytes.
     """
     dest_dir = Path(dest_dir)
-    root = dest_dir / _safe_folder_name(manifest.name)
-    root.mkdir(parents=True, exist_ok=True)
+    root = _unclaimed_folder(dest_dir, _safe_folder_name(manifest.name))
+    root.mkdir(parents=True)
 
     workers = max(1, min(MAX_STREAMS, streams or stream_count()))
     total_bytes = manifest.size_bytes
@@ -401,6 +401,34 @@ def download_shared_folder(
         root.name, manifest.file_count, manifest.part_count,
     )
     return root
+
+
+def _unclaimed_folder(parent: Path, name: str) -> Path:
+    """A path under `parent` that does not exist yet.
+
+    Nothing a share writes may land on top of something the recipient already
+    has. They choose a directory, not a filename, so unlike a single-file
+    download there is no save dialog to ask them about a collision -- and a
+    folder share can carry hundreds of files, so asking per file is not an
+    option either. Merging into an existing tree is worse still: it silently
+    replaces the recipient's own work with a stranger's copy under the same
+    name, which is precisely what this avoids.
+
+    So a share that would collide takes the next free name instead, the way a
+    browser handles a second download. The recipient ends up with both, and
+    nothing of theirs is touched.
+    """
+    candidate = parent / name
+    if not candidate.exists():
+        return candidate
+    for suffix in range(2, 1000):
+        candidate = parent / f"{name} ({suffix})"
+        if not candidate.exists():
+            return candidate
+    raise ShareUnavailable(
+        f"there are already too many folders called {name!r} here; move some "
+        "of them before downloading another"
+    )
 
 
 def _safe_folder_name(name: str) -> str:

@@ -481,3 +481,115 @@ def test_forgetting_a_folder_forgets_its_share(index):
 
 def test_the_folder_format_version_is_not_the_file_one():
     assert FOLDER_FORMAT_VERSION != 1
+
+
+# -- never landing on top of what the recipient already has -----------------
+#
+# A folder download has no save dialog to ask about a collision: the recipient
+# picks a directory, and the folder's name comes from the sender. Overwriting
+# was the behaviour, and it silently replaced a file of the recipient's with a
+# stranger's copy of the same name. These pin the fix.
+
+
+def test_a_download_never_overwrites_the_recipients_files(tmp_path, monkeypatch):
+    mine = tmp_path / "Project" / "src"
+    mine.mkdir(parents=True)
+    (mine / "main.py").write_bytes(b"MY OWN WORK")
+    entry = _entry("src/main.py", b"the sender's version")
+    _serve(monkeypatch, {entry.parts[0].drive_file_id: b"the sender's version"})
+
+    root = download_shared_folder(
+        FolderManifest(name="Project", entries=(entry,)), tmp_path
+    )
+
+    assert (mine / "main.py").read_bytes() == b"MY OWN WORK"
+    assert root != tmp_path / "Project"
+    assert (root / "src" / "main.py").read_bytes() == b"the sender's version"
+
+
+def test_repeated_downloads_each_get_their_own_folder(tmp_path, monkeypatch):
+    entry = _entry("a.txt", b"x")
+    _serve(monkeypatch, {entry.parts[0].drive_file_id: b"x"})
+    manifest = FolderManifest(name="Shared", entries=(entry,))
+
+    landed = [
+        download_shared_folder(manifest, tmp_path).name for _ in range(3)
+    ]
+
+    assert len(set(landed)) == 3, landed
+    assert landed[0] == "Shared"
+
+
+def test_an_existing_file_of_the_same_name_is_not_in_the_way(
+    tmp_path, monkeypatch
+):
+    """A *file* called Project, not a folder: still must not be clobbered."""
+    (tmp_path / "Project").write_bytes(b"a file, not a folder")
+    entry = _entry("a.txt", b"x")
+    _serve(monkeypatch, {entry.parts[0].drive_file_id: b"x"})
+
+    root = download_shared_folder(
+        FolderManifest(name="Project", entries=(entry,)), tmp_path
+    )
+
+    assert (tmp_path / "Project").read_bytes() == b"a file, not a folder"
+    assert root.is_dir() and root != tmp_path / "Project"
+
+
+def test_a_stray_part_file_of_the_recipients_survives(tmp_path, monkeypatch):
+    """The part files cleanup deletes are only ever ones it just made."""
+    theirs = tmp_path / "Shared"
+    theirs.mkdir()
+    (theirs / "a.txt.gstore-part").write_bytes(b"theirs, oddly named")
+    entry = _entry("a.txt", b"x")
+    _serve(monkeypatch, {entry.parts[0].drive_file_id: b"x"})
+
+    download_shared_folder(
+        FolderManifest(name="Shared", entries=(entry,)), tmp_path
+    )
+
+    assert (theirs / "a.txt.gstore-part").read_bytes() == b"theirs, oddly named"
+
+
+# -- the share manifest is not one of the user's files ----------------------
+
+
+def test_a_share_manifest_is_not_recovered_into_the_index():
+    """It is app-created, so it comes back in the listing and has no row.
+
+    Without protection a repair would add it to the Files list as a row
+    called gstore-share.bin -- and folder sharing writes one per folder.
+    """
+    from gstore.share.publish import MANIFEST_NAME
+    from gstore.ui.reconcile_worker import classify_part
+
+    # Protected ids are skipped before classification, so a manifest never
+    # reaches either the delete branch or the recover branch.
+    assert classify_part(MANIFEST_NAME, "mid", {"mid"}, set()) == "keep"
+    # And it is never mistaken for a part-file in the first place.
+    assert classify_part(MANIFEST_NAME, "mid", set(), set()) == "keep"
+
+
+# -- removing an account must not orphan a withdrawable share ---------------
+
+
+def test_an_account_holding_only_a_folder_manifest_keeps_its_row(index):
+    """Otherwise Stop sharing can never delete the manifest."""
+    from gstore.auth.accounts import AccountStore
+
+    store, db = index
+    account_id = db.conn.execute("SELECT id FROM accounts").fetchone()["id"]
+    folder_id = store.get_or_create_folder("P", None)
+    FolderShares(db).record(
+        folder_id, manifest_file_id="m", manifest_account_id=account_id,
+        link="L", part_count=1, file_count=1,
+    )
+
+    AccountStore(db).remove_account(account_id)
+
+    row = db.conn.execute(
+        "SELECT status FROM accounts WHERE id = ?", (account_id,)
+    ).fetchone()
+    assert row is not None, "the row was deleted; the manifest is now orphaned"
+    assert row["status"] == "revoked"
+    assert FolderShares(db).get(folder_id).manifest_account_id == account_id

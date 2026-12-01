@@ -167,10 +167,17 @@ class AccountStore:
         access returns through the same id. A row nothing refers to is
         deleted outright, since keeping it would be clutter with no purpose.
         """
+        # Share manifests count too. They are ON DELETE SET NULL as well, and
+        # the manifest's account is the only thing that can delete it when a
+        # share is withdrawn -- lose that and "Stop sharing" leaves a file on
+        # Drive that nothing can ever remove.
         still_needed = self.db.conn.execute(
             "SELECT EXISTS("
             "  SELECT 1 FROM files WHERE home_account_id = :id"
             "  UNION ALL SELECT 1 FROM chunks WHERE account_id = :id"
+            "  UNION ALL SELECT 1 FROM shares WHERE manifest_account_id = :id"
+            "  UNION ALL SELECT 1 FROM folder_shares"
+            "   WHERE manifest_account_id = :id"
             ") AS needed",
             {"id": account_id},
         ).fetchone()["needed"]

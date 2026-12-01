@@ -31,6 +31,7 @@ from gstore.drive.delete import trash_drive_file
 from gstore.drive.reconcile import list_app_files
 from gstore.index import IndexStore
 from gstore.index.pending_chunks import DiscardedParts, PendingChunks
+from gstore.index.shares import FolderShares, Shares
 from gstore.index.reclaim import reclaim_orphans
 
 _RECOVERED_FOLDER = "Recovered"
@@ -79,6 +80,22 @@ class ReconcileWorker(QThread):
             # The only ids cleanup is ever allowed to remove.
             removable = discarded.ids()
 
+            # Share manifests are Gstore's own bookkeeping, not the user's
+            # files: they are app-created, so they come back in the listing,
+            # but they have no index row and would otherwise be "recovered"
+            # into the Files list as a row called gstore-share.bin. Folder
+            # sharing writes one per shared folder, so this would arrive as a
+            # pile of them after a repair.
+            manifest_ids = {
+                row.manifest_file_id
+                for row in Shares(db).list_all()
+                if row.manifest_file_id
+            }
+            for folder_id in FolderShares(db).shared_folder_ids():
+                row = FolderShares(db).get(folder_id)
+                if row is not None and row.manifest_file_id:
+                    manifest_ids.add(row.manifest_file_id)
+
             for account in accounts.list_accounts():
                 try:
                     credentials = accounts.get_credentials(account.id)
@@ -104,7 +121,7 @@ class ReconcileWorker(QThread):
                 # Chunk part-files belong to chunked files, not the files table;
                 # committed and pending chunks are both legitimate.
                 chunk_ids = index.chunk_drive_ids(account.id)
-                protected = chunk_ids | pending_ids
+                protected = chunk_ids | pending_ids | manifest_ids
 
                 # Recover: on Drive but missing from the index.
                 recovered_folder_id: int | None = None
