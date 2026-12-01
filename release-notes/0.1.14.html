@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gstore 0.1.14 Release Notes</title>
+<meta name="description" content="Release notes for Gstore 0.1.14 — Gstore now backs up its own index, and restoring one merges instead of overwriting.">
+<style>
+  :root {
+    --bg: #ffffff; --fg: #1b1f24; --muted: #5b6672; --rule: #e3e7eb;
+    --accent: #2d4f7c; --code-bg: #f4f6f8;
+    --warn-bg: #fff8e6; --warn-rule: #e0c069; --measure: 46rem;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg:#15181c; --fg:#e6e9ec; --muted:#9aa5b1; --rule:#2b3139;
+      --accent:#8fb6e8; --code-bg:#1e232a; --warn-bg:#2a2418; --warn-rule:#6d5a2a;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg:#15181c; --fg:#e6e9ec; --muted:#9aa5b1; --rule:#2b3139;
+    --accent:#8fb6e8; --code-bg:#1e232a; --warn-bg:#2a2418; --warn-rule:#6d5a2a;
+  }
+  body { background:var(--bg); color:var(--fg); margin:0;
+         padding-block:3rem; padding-inline:1rem;
+         font:16px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+              "Helvetica Neue", Arial, sans-serif; -webkit-font-smoothing:antialiased; }
+  main { max-width:var(--measure); margin:0 auto; }
+  h1 { font-size:2.1rem; line-height:1.2; margin:0 0 .3rem; letter-spacing:-.02em; }
+  h2 { font-size:1.35rem; margin:2.5rem 0 .75rem; padding-top:1.5rem;
+       border-top:1px solid var(--rule); letter-spacing:-.01em; }
+  a { color:var(--accent); }
+  .sub { color:var(--muted); margin:0 0 2rem; }
+  .lede { font-size:1.1rem; }
+  code, pre { font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+              font-size:.875em; }
+  code { background:var(--code-bg); padding:.12em .35em; border-radius:3px; }
+  pre { background:var(--code-bg); padding:.9rem 1rem; border-radius:6px;
+        overflow-x:auto; line-height:1.5; }
+  pre code { background:none; padding:0; }
+  .note { background:var(--warn-bg); border-left:3px solid var(--warn-rule);
+          padding:.85rem 1rem; border-radius:0 5px 5px 0; margin:1.25rem 0; }
+  .note p:first-child { margin-top:0; } .note p:last-child { margin-bottom:0; }
+  .masthead { display:flex; align-items:center; gap:.9rem; margin-bottom:.3rem; }
+  .masthead img { width:56px; height:56px; border-radius:12px; flex:none; }
+  .masthead h1 { margin:0; }
+  @media (max-width:28rem) { .masthead img { width:44px; height:44px; } }
+  footer { margin-top:3.5rem; padding-top:1.5rem; border-top:1px solid var(--rule);
+           color:var(--muted); font-size:.9rem; }
+</style>
+</head>
+<body>
+<main>
+</head>
+<body>
+<main>
+
+<div class="masthead">
+  <img src="../assets/gstore_logo_120.png" alt="" width="120" height="120">
+  <h1>Gstore 0.1.14</h1>
+</div>
+<p class="sub">1 December 2026 &middot; previous release <code>0.1.13</code></p>
+
+<p class="lede">
+  Gstore now backs up its own index, without being asked.
+</p>
+
+<h2>Why this one matters</h2>
+
+<p>
+  The index is the only record of which account each of your files is stored
+  on &mdash; and for a large file, which account holds each 50 MB piece of it.
+  Your files are safe in Google Drive. The <em>map</em> to them lived on one
+  computer, in one database file, protected by a button you had to remember to
+  press.
+</p>
+
+<p>
+  A failed disk loses the map while every byte of the data survives, which is
+  the worst shape a loss can take. So Gstore keeps seven rotating snapshots of
+  the index on your computer, taken quietly in the background. There is nothing
+  to switch on and nothing to see &mdash; which is the point, because the people
+  most likely to lose an index are the least likely to have turned a backup on.
+</p>
+
+<div class="note">
+  <p>
+    <strong>These copies stay on your computer.</strong> Nothing is uploaded
+    anywhere. Keeping a copy in your own Drive, so the index survives the
+    computer itself, is built and will arrive in a later release with its own
+    setting.
+  </p>
+</div>
+
+<h2>Restoring a backup no longer throws away what you have</h2>
+
+<p>
+  <strong>Restore index…</strong> used to replace. On a new computer that is
+  right &mdash; there is nothing to lose. On a computer that still has a working
+  index it was a quiet disaster, and the situation is not unusual: run Gstore
+  on a laptop and a desktop with the same accounts and the two indexes drift
+  apart, because a file uploaded on one is never recorded by the other.
+</p>
+
+<p>
+  Restoring the other machine's backup then dropped the map to everything only
+  this one knew. Those files stayed in Drive, perfectly intact, with nothing
+  able to find them.
+</p>
+
+<p>
+  Restoring now <strong>merges</strong>. Before anything happens Gstore tells
+  you what the backup knows that this computer does not, <em>and</em> what this
+  computer knows that the backup does not, and offers Merge first. Replace is
+  still there, labelled for what it is. Either way the index as it stands is
+  snapshotted first, so a restore you regret costs a few clicks rather than
+  your file map.
+</p>
+
+<h2>A backup is one file again</h2>
+
+<p>
+  Backups made with <strong>Back up index…</strong> could keep part of their
+  data in a companion file alongside the <code>.db</code>. Copying the
+  <code>.db</code> on its own &mdash; to a USB stick, or as an email attachment
+  &mdash; could therefore produce an incomplete backup, with nothing to
+  indicate anything was missing. Backups are now self-contained, and verified
+  by being moved somewhere else and read back.
+</p>
+
+<h2>Repair now says what it did</h2>
+
+<p>
+  <strong>Repair / re-sync</strong> kept no record. Every file it prunes,
+  recovers or removes is written to the log now, by name &mdash; a count tells
+  you nothing about which file.
+</p>
+
+<h2>Upgrading</h2>
+
+<p>
+  Press <strong>Download</strong> on the update notice. The first backup is
+  taken about half a minute after Gstore next starts.
+</p>
+
+<footer>
+  <p>
+    <a href="https://github.com/Parthivsurya/Gstorage/releases/tag/v0.1.14">Release on GitHub</a>
+    &middot; <a href="https://github.com/Parthivsurya/Gstorage/compare/v0.1.13...v0.1.14">Full diff from 0.1.13</a>
+    &middot; <a href="./">All release notes</a>
+    &middot; <a href="../">Gstore</a>
+  </p>
+</footer>
+
+</main>
+</body>
+</html>

@@ -140,6 +140,12 @@ anything or breaking links you have already sent.
 that does not match its key. Press Download and it fetches the right build for
 your machine, checks it, replaces itself and restarts.
 
+**It keeps its own backups.** The index is the only record of which account
+each file lives on, so Gstore snapshots it on its own — seven rotating copies
+on your computer, written quietly in the background. Restoring one *merges*
+rather than overwrites, so restoring a backup from another computer does not
+throw away what this one knows.
+
 **It repairs itself.** **Repair / re-sync** reconciles the index against what
 is actually in each Drive: files deleted elsewhere are dropped, files it finds
 that the index lost are recovered, and leftovers from abandoned uploads are
@@ -243,7 +249,7 @@ Markdown file is public unless you add it there.
 
 ## Status
 
-Current version **0.1.13**, for macOS, Windows and Linux. A 20 GB file has been
+Current version **0.1.14**, for macOS, Windows and Linux. A 20 GB file has been
 through it end to end — up through four interruptions, back through another,
 byte-for-byte identical — and a 282-file folder has made the same round trip.
 
@@ -251,8 +257,6 @@ Known gaps, honestly:
 
 - **Not code-signed or notarized**, so every platform warns on a first install.
   Updates Gstore installs itself do not.
-- **The Linux build has never been launched on a real Linux desktop.** It
-  compiles and its tests pass headless in CI; nobody has run the GUI.
 - **A chunk needs one account with room for the whole 50 MB chunk.** Pooled
   space spread very thinly will not place a file even when the total would fit.
 - **A shared download cannot be resumed.** If the connection drops, the

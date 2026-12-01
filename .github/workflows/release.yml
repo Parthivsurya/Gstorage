@@ -197,19 +197,21 @@ jobs:
             --repo "${GITHUB_REPOSITORY}" \
             --title "Gstore ${GITHUB_REF_NAME}" \
             --notes-file - <<'NOTES'
-          ## What's new in 0.1.13
+          ## What's new in 0.1.14
 
-          **A shared `.html`, `.svg` or `.xml` file could not be downloaded at all.** It can now.
+          **Gstore backs up its own index now, without being asked.**
 
-          When you open a share link, Gstore asks Google for each piece, and Google sometimes answers with one of its own pages instead of the file — a virus-scan notice, or a message about a download limit. Gstore has to tell the two apart, and it was doing it by looking at the first character: anything starting with `<` was taken for one of Google's pages. That is true of Google's pages, and just as true of your own `index.html`, your `icon.svg`, and any XML you shared. Those files failed with *"Google returned a web page instead of the file"* — when the file **was** a web page.
+          The index is the only record of which account each of your files is stored on — and for a large file, which account holds each 50 MB piece of it. Your files are safe in Drive; the *map* to them lived on one computer, in one database file, protected by a button you had to remember to press. A failed disk loses the map while every byte of the data survives, which is the worst shape a loss can take.
 
-          Google marks a real download with a header saying so, whatever the file contains; its own pages carry no such header. Gstore reads the headers now and never guesses from content.
+          So there are now seven rotating snapshots of the index on your computer, taken quietly in the background. Nothing to switch on and nothing to see — which is the point, because the people most likely to lose an index are the least likely to have turned a backup on. **These copies stay on your computer**; keeping one in your own Drive is built and arrives in a later release with its own setting.
 
-          **Nothing you shared needs re-sharing.** The links were always correct and the files were always there — only the downloading end was at fault. Existing links start working as soon as whoever opens them is on 0.1.13.
+          **Restoring a backup no longer throws away what you have.** Restore used to replace. On a new computer that is right. On a computer that still has a working index it was a quiet disaster, and the situation is not unusual: run Gstore on a laptop and a desktop with the same accounts and the two indexes drift apart, because a file uploaded on one is never recorded by the other. Restoring the other machine's backup then dropped the map to everything only this one knew — those files stayed in Drive, intact, with nothing able to find them.
 
-          **Clearer answers when Google does refuse.** Gstore used to say a share "may have been withdrawn, or temporarily rate limited" — two unrelated problems in one sentence. It now reads what Google actually said: a download limit (temporary, clears by itself, the link still works) or no longer public (needs sharing again). Anything unrecognised is reported as unrecognised rather than guessed at, and logged either way.
+          Restoring now **merges**. Gstore first tells you what the backup knows that this computer does not, *and* what this computer knows that the backup does not, and offers Merge first. Replace is still there, labelled for what it is. Either way the current index is snapshotted before anything happens.
 
-          This one matters most for whoever **receives** your links. If you have sent a share containing web pages or icons, the person opening it needs 0.1.13.
+          **A backup is one file again.** Backups made with **Back up index…** could keep part of their data in a companion file beside the `.db`, so copying the `.db` on its own — to a USB stick, or as an attachment — could produce an incomplete backup with nothing to indicate it. They are self-contained now.
+
+          **Repair says what it did.** Every file it prunes, recovers or removes is written to the log by name. A count tells you nothing about which file.
 
           ## Downloads
 
