@@ -171,6 +171,52 @@ class IndexStore:
         ).fetchall()
         return [self._file(r) for r in rows]
 
+    def walk_folder(
+        self, folder_id: int, *, max_files: int = 20_000
+    ) -> list[tuple[str, FileEntry]]:
+        """Every file under `folder_id`, paired with its path below it.
+
+        Paths use "/" regardless of platform, because that is what goes on the
+        wire in a share manifest; the receiving side converts.
+
+        The folder's own name is *not* in the paths. A share of "Project"
+        yields "src/main.py", not "Project/src/main.py", so the recipient
+        chooses what the top-level directory is called -- the same way every
+        archive tool lets them.
+
+        Breadth-first with an explicit stack rather than recursion: the tree
+        is user-built and its depth is not bounded by anything, and a
+        RecursionError in a share worker would surface as an empty dialog.
+        Visited ids are tracked because `folders.parent_id` is a plain
+        reference with nothing to stop a cycle being written by a future bug,
+        and a cycle here would hang the app rather than fail.
+        """
+        root = self.get_folder(folder_id)
+        if root is None:
+            return []
+
+        out: list[tuple[str, FileEntry]] = []
+        seen: set[int] = {folder_id}
+        stack: list[tuple[int, str]] = [(folder_id, "")]
+
+        while stack:
+            current, prefix = stack.pop()
+            for entry in self.list_files(current):
+                out.append((f"{prefix}{entry.name}", entry))
+                if len(out) > max_files:
+                    raise ValueError(
+                        f"this folder holds more than {max_files:,} files, "
+                        "which is more than one share can describe"
+                    )
+            for child in self.list_folders(current):
+                if child.id in seen:
+                    continue
+                seen.add(child.id)
+                stack.append((child.id, f"{prefix}{child.name}/"))
+
+        out.sort(key=lambda pair: pair[0].lower())
+        return out
+
     def search_files(self, query: str) -> list[FileEntry]:
         """Every file whose name contains `query`, across the whole tree.
 
