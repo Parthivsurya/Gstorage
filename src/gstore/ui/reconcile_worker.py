@@ -35,6 +35,10 @@ from gstore.index.pending_chunks import DiscardedParts, PendingChunks
 from gstore.index.shares import FolderShares, Shares
 from gstore.index.reclaim import reclaim_orphans
 
+from gstore.applog import get as get_logger
+
+log = get_logger(__name__)
+
 _RECOVERED_FOLDER = "Recovered"
 
 
@@ -105,6 +109,10 @@ class ReconcileWorker(QThread):
                     self.account_failed.emit(account.email, str(exc))
                     continue
                 checked += 1
+                log.info(
+                    "reconcile: %s has %d app file(s) on Drive",
+                    account.email, len(drive_files),
+                )
 
                 # Before anything is pruned: reconnect rows that lost their
                 # account when it was deleted. They look like files with no
@@ -116,6 +124,13 @@ class ReconcileWorker(QThread):
                 # Prune: in the index but no longer on Drive.
                 for entry in index.list_files_for_account(account.id):
                     if entry.drive_file_id and entry.drive_file_id not in drive_files:
+                        # Named, not counted. A pruned row is a file the user
+                        # can no longer see in Gstore, and "3 pruned" tells
+                        # nobody which three.
+                        log.info(
+                            "reconcile: pruning %r (%s) - no longer on %s",
+                            entry.name, entry.drive_file_id, account.email,
+                        )
                         index.delete_file(entry.id)
                         pruned += 1
 
@@ -144,11 +159,23 @@ class ReconcileWorker(QThread):
                         continue
                     if verdict == "remove":
                         try:
+                            # The only place this component removes anything
+                            # from Drive. It gets a line of its own, every
+                            # time, naming the file -- the absence of exactly
+                            # this line is why a 21 GB loss had to be
+                            # reconstructed from quota readings.
+                            log.info(
+                                "reconcile: trashing abandoned part %r (%s) "
+                                "on %s",
+                                meta.get("name", "?"), drive_id, account.email,
+                            )
                             trash_drive_file(credentials, drive_id)
                             handled.add(drive_id)
                             tidied += 1
                         except Exception:
-                            pass  # best-effort; retry on a later reconcile
+                            log.exception(
+                                "reconcile: could not trash %s", drive_id
+                            )
                         continue
                     if PART_MARKER in meta.get("name", ""):
                         continue  # a part-file in use: not an index entry
@@ -167,10 +194,19 @@ class ReconcileWorker(QThread):
                         drive_id,
                         md5=meta.get("md5Checksum"),
                     )
+                    log.info(
+                        "reconcile: recovering %r (%s) from %s",
+                        meta.get("name", "untitled"), drive_id, account.email,
+                    )
                     recovered += 1
 
                 discarded.forget(handled)
 
+            log.info(
+                "reconcile finished: %d account(s), %d pruned, %d recovered, "
+                "%d part(s) trashed, %d reconnected, %d unaccounted for",
+                checked, pruned, recovered, tidied, reclaimed, unaccounted,
+            )
             self.finished_summary.emit(
                 checked, pruned, recovered, tidied, reclaimed, unaccounted
             )

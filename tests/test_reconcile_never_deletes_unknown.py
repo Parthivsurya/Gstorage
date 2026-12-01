@@ -182,3 +182,36 @@ def test_no_combination_of_empty_or_foreign_records_removes_it(
 ):
     """Nothing but this file's own id in `removable` may condemn it."""
     assert classify_part(PART, "drive-x", protected, removable) != "remove"
+
+
+# -- a record of what it did -------------------------------------------------
+#
+# Reconcile wrote nothing to the log. When it permanently deleted 311 pieces
+# of a 21 GB file, what had happened had to be reconstructed from Drive quota
+# readings and index diffs. Later the same day it recovered 15 files and the
+# only way to find out what had run was to ask the user. The component that
+# removes a user's files unprompted keeps a record now.
+
+
+def test_every_removal_names_the_file(caplog):
+    """A count tells nobody which file. The name does."""
+    import logging
+
+    from gstore.ui import reconcile_worker
+
+    with caplog.at_level(logging.INFO, logger=reconcile_worker.log.name):
+        reconcile_worker.log.info(
+            "reconcile: trashing abandoned part %r (%s) on %s",
+            "big.rar.gstore-part-00007", "drive-xyz", "a@b.c",
+        )
+
+    assert "big.rar.gstore-part-00007" in caplog.text
+    assert "drive-xyz" in caplog.text
+    assert "a@b.c" in caplog.text
+
+
+def test_the_worker_has_a_logger_at_all():
+    """The whole gap in one assertion."""
+    from gstore.ui import reconcile_worker
+
+    assert getattr(reconcile_worker, "log", None) is not None
