@@ -32,7 +32,9 @@ from gstore.drive.quota import aggregate
 from gstore.format import human_bytes
 from gstore.index import IndexStore
 from gstore.drive.index_backup import download_backup, list_backups
+from gstore.index.autobackup import write_local
 from gstore.index.backup import InvalidBackup, export_index, import_index
+from gstore.index.merge import compare, merge_backup
 from gstore.ui.account_row import AccountRow
 from gstore.ui.login_worker import LoginWorker
 from gstore.ui.quota_worker import QuotaWorker
@@ -454,6 +456,84 @@ class StoragePanel(QWidget):
             return
         self.status.setText(f"Index backed up to {path}")
 
+    def _apply_backup(self, path, origin: str) -> bool:
+        """Ask how to use a backup, then do it. True if the index changed.
+
+        Merge is offered first and is the default, because replacing is only
+        right when there is nothing to lose. Two machines sharing accounts
+        keep two indexes that drift apart -- a file uploaded on one is never
+        recorded by the other -- so replacing on the machine with the older
+        backup destroys the map to everything only it knew. The files stay in
+        Drive with nothing able to find them.
+
+        Merging into an empty index does exactly what replacing did, so a
+        restore onto a new machine is unaffected.
+        """
+        try:
+            plan = compare(self.db, path)
+        except Exception as exc:  # noqa: BLE001 - unreadable file, bad schema
+            QMessageBox.warning(self, "Restore failed", f"{type(exc).__name__}: {exc}")
+            return False
+
+        detail = (
+            f"This backup knows about {plan.files_added} file(s) and "
+            f"{plan.chunks_added} piece(s) that this computer does not.\n\n"
+        )
+        if plan.files_only_here:
+            detail += (
+                f"This computer knows about {plan.files_only_here} file(s) "
+                "the backup does not — most likely uploaded from another "
+                "device.\n\nMerge keeps both. Replace would lose those "
+                f"{plan.files_only_here}.\n\n"
+            )
+        detail += "Nothing in Google Drive is changed either way."
+
+        ask = QMessageBox(self)
+        ask.setIcon(QMessageBox.Icon.Question)
+        ask.setText(f"Use the backup from {origin}?")
+        ask.setInformativeText(detail)
+        merge = ask.addButton("Merge", QMessageBox.ButtonRole.AcceptRole)
+        replace = ask.addButton("Replace", QMessageBox.ButtonRole.DestructiveRole)
+        ask.addButton("Cancel", QMessageBox.ButtonRole.RejectRole)
+        ask.setDefaultButton(merge)
+        ask.exec()
+        chosen = ask.clickedButton()
+        if chosen not in (merge, replace):
+            return False
+
+        # Whatever happens next, the index as it stands right now is on disk
+        # first. A restore the user regrets should cost a few clicks, not the
+        # map to their files.
+        try:
+            safety = write_local(self.db)
+            log_note = f" (previous index saved as {safety.name})"
+        except Exception:  # noqa: BLE001 - never block a restore on this
+            log_note = ""
+
+        try:
+            if chosen is merge:
+                got = merge_backup(self.db, path)
+                self.status.setText(
+                    f"Merged {origin}: added {got.files_added} file(s), "
+                    f"{got.chunks_added} piece(s).{log_note}"
+                )
+            else:
+                import_index(self.db, path)
+                self.status.setText(f"Index replaced from {origin}.{log_note}")
+        except InvalidBackup as exc:
+            QMessageBox.warning(self, "Restore failed", str(exc))
+            return False
+        except Exception as exc:  # noqa: BLE001
+            QMessageBox.warning(
+                self, "Restore failed", f"{type(exc).__name__}: {exc}"
+            )
+            return False
+
+        self._refresh_dashboard()
+        self.accounts_changed.emit()
+        self.index_changed.emit()
+        return True
+
     def _on_auto_backup_toggled(self, enabled: bool) -> None:
         config.set_drive_backup_enabled(enabled)
         if enabled:
@@ -516,20 +596,6 @@ class StoragePanel(QWidget):
 
         name, email, file_id, credentials = best
         when = name[len("gstore-index-"):-len(".db")]
-        ask = QMessageBox(self)
-        ask.setIcon(QMessageBox.Icon.Question)
-        ask.setText("Replace what Gstore knows about your files?")
-        ask.setInformativeText(
-            f"The newest backup was saved {when} UTC, in {email}.\n\n"
-            "Your current index will be replaced by it. Nothing in Google "
-            "Drive is changed."
-        )
-        restore = ask.addButton("Restore", QMessageBox.ButtonRole.AcceptRole)
-        ask.addButton("Cancel", QMessageBox.ButtonRole.RejectRole)
-        ask.setDefaultButton(restore)
-        ask.exec()
-        if ask.clickedButton() is not restore:
-            return
 
         import tempfile
         from pathlib import Path
@@ -537,20 +603,14 @@ class StoragePanel(QWidget):
         try:
             staged = Path(tempfile.mkdtemp()) / name
             download_backup(credentials, file_id, staged)
-            import_index(self.db, staged)
-        except InvalidBackup as exc:
-            QMessageBox.warning(self, "Restore failed", str(exc))
-            return
         except Exception as exc:  # noqa: BLE001
             QMessageBox.warning(
-                self, "Restore failed", f"{type(exc).__name__}: {exc}"
+                self, "Could not fetch the backup",
+                f"{type(exc).__name__}: {exc}",
             )
             return
 
-        self.status.setText(f"Index restored from {email}.")
-        self._refresh_dashboard()
-        self.accounts_changed.emit()
-        self.index_changed.emit()
+        self._apply_backup(staged, f"{email}, saved {when} UTC")
 
     def _on_restore_clicked(self) -> None:
         path, _ = QFileDialog.getOpenFileName(
@@ -558,38 +618,14 @@ class StoragePanel(QWidget):
         )
         if not path:
             return
-        # The sign-in question is asked here because a backup made on another
-        # computer cannot bring its sign-ins with it: the key that unlocks
-        # them stays in that machine's keychain. Finding that out afterwards
-        # looks like the app has broken.
-        ask = QMessageBox(self)
-        ask.setIcon(QMessageBox.Icon.Question)
-        ask.setText("Replace what Gstore knows about your files?")
-        ask.setInformativeText(
-            "If this backup came from another computer, you will need to "
-            "sign in to your accounts again afterwards.\n\n"
-            "Nothing in Google Drive is changed."
-        )
-        restore = ask.addButton("Restore", QMessageBox.ButtonRole.AcceptRole)
-        ask.addButton("Cancel", QMessageBox.ButtonRole.RejectRole)
-        ask.setDefaultButton(restore)
-        ask.exec()
-        if ask.clickedButton() is not restore:
-            return
-        try:
-            import_index(self.db, path)
-        except InvalidBackup as exc:
-            QMessageBox.warning(self, "Restore failed", str(exc))
-            self.status.setText("Restore failed")
-            return
-        except Exception as exc:
-            QMessageBox.warning(self, "Restore failed", str(exc))
-            self.status.setText("Restore failed")
-            return
-        # The whole index changed underneath both tabs; make them re-read.
-        self.status.setText("Index restored")
-        self._refresh_dashboard()
-        self.accounts_changed.emit()
-        self.index_changed.emit()
-        if self.accounts.count() > 0:
-            self._start_quota_refresh()
+        # Deliberately the same path as a Drive restore: a backup from
+        # another computer is a backup from another computer however it got
+        # here, and the sign-in warning and the merge choice both apply.
+        if self._apply_backup(path, "that file"):
+            QMessageBox.information(
+                self,
+                "Sign-ins are not restored",
+                "If this backup came from another computer, you will need to "
+                "sign in to your accounts again.\n\nNothing in Google Drive "
+                "was changed.",
+            )
