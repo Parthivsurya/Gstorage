@@ -176,21 +176,40 @@ def _describe_interstitial(page: bytes, file_id: str) -> str:
     )
 
 
+def _is_interstitial(response) -> bool:
+    """Whether this response is one of Drive's own pages, not the file.
+
+    **Decided by the headers, never by the content.** The first version of
+    this read the first byte and called anything starting with "<" an
+    interstitial, which is true of Drive's pages and equally true of the
+    user's own .html, .svg and .xml files. Sharing a folder of web projects
+    meant every index.html and every icon in it failed with "Google returned
+    a web page instead of the file" -- the file *was* the web page.
+
+    Drive marks a real download with Content-Disposition: attachment and
+    serves it as application/octet-stream whatever is inside it. Its
+    interstitials carry no Content-Disposition and come back as text/html.
+    That distinction is about what Drive decided to send, which is exactly
+    the question being asked, and it does not care what the bytes look like.
+    """
+    if response.headers.get("Content-Disposition"):
+        return False
+    return "text/html" in (response.headers.get("Content-Type") or "").lower()
+
+
 def _open_public(file_id: str):
     """Open a public file, stepping past the scan page if Drive shows one.
 
     Returns (response, first_block). The first block is handed back because
-    detecting HTML means having already read it, and a caller streaming to
-    disk must not lose it.
+    the caller streaming to disk must not lose whatever has been read here.
     """
     url = PUBLIC_URL.format(file_id=file_id)
     response = _open(url)
-    first = response.read(READ_SIZE)
-    if first[:1] != b"<":
-        return response, first
+    if not _is_interstitial(response):
+        return response, response.read(READ_SIZE)
 
-    # An interstitial is a few KB; whatever is left is the rest of the page.
-    page = first + response.read()
+    # An interstitial is a few KB.
+    page = response.read()
     response.close()
 
     confirm = _confirm_url(page, file_id)
@@ -198,14 +217,11 @@ def _open_public(file_id: str):
         raise ShareUnavailable(_describe_interstitial(page, file_id))
 
     response = _open(confirm)
-    first = response.read(READ_SIZE)
-    if first[:1] == b"<":
+    if _is_interstitial(response):
+        page = response.read()
         response.close()
-        raise ShareUnavailable(
-            "Google would not serve this file even after confirming the "
-            "download \u2014 it may be withdrawn or temporarily rate limited"
-        )
-    return response, first
+        raise ShareUnavailable(_describe_interstitial(page, file_id))
+    return response, response.read(READ_SIZE)
 
 
 def fetch_bytes(file_id: str, *, max_bytes: int | None = None) -> bytes:
