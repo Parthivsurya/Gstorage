@@ -14,7 +14,7 @@ from collections import deque
 from pathlib import Path
 
 from PySide6.QtCore import QSize, Qt, Signal
-from PySide6.QtGui import QIcon, QPixmap
+from PySide6.QtGui import QFontMetrics, QIcon, QPixmap
 from PySide6.QtWidgets import (
     QButtonGroup,
     QDialog,
@@ -586,6 +586,30 @@ class FileBrowser(QWidget):
             )
         return f"📄  {entry.name}{shared}    {size} · {entry.home_account_email}"
 
+    # Two lines of label under a tile, which is what the cell height allows.
+    # A third would be cut off halfway down the letters.
+    _TILE_LINES = 2
+
+    def _fit_to_tile(self, name: str) -> str:
+        """Shorten a filename to what fits under an icon, from the middle.
+
+        The tile is a fixed size and the label was the whole filename, word
+        wrapped, so a long one overflowed the cell and was sliced mid-letter
+        with nothing to say it had been -- "Computer Networking A Top-Down
+        Approach, 8th Edition" simply stopped.
+
+        Shortened from the middle rather than the end, the way a desktop file
+        manager does it, because the extension and the end of the name are
+        usually what tells two files apart. The full name is the tooltip.
+        """
+        _icon_px, cell = _GRID_SIZES[self._view_mode]
+        # Qt draws the label inside the cell with a little padding either side.
+        usable = max(40, cell.width() - 12) * self._TILE_LINES
+        metrics = QFontMetrics(self.entries.font())
+        if metrics.horizontalAdvance(name) <= usable:
+            return name
+        return metrics.elidedText(name, Qt.TextElideMode.ElideMiddle, usable)
+
     def _add_entry(
         self,
         list_text: str,
@@ -600,9 +624,12 @@ class FileBrowser(QWidget):
         modes show the plain `name` under a real icon (or a Drive thumbnail)."""
         item = QListWidgetItem()
         if self._icon_view:
-            item.setText(name)
+            item.setText(self._fit_to_tile(name))
             item.setIcon(self._icon_for(is_folder, drive_id))
             item.setTextAlignment(Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop)
+            # The tile shows an abbreviation, so the full name has to be
+            # reachable without opening anything.
+            item.setToolTip(name)
         else:
             item.setText(list_text)
         item.setData(Qt.ItemDataRole.UserRole, (kind, item_id))

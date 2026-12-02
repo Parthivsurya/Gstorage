@@ -325,3 +325,94 @@ def test_the_icons_carry_more_than_one_size(qt_app):
 
     icon = grid_icon(QColor(0, 0, 0))
     assert len(icon.availableSizes()) >= 2
+
+
+# -- long filenames under a tile ---------------------------------------------
+#
+# The label was the whole filename, word wrapped into a fixed-size cell, so
+# a long one overflowed and was sliced mid-letter with nothing to show it had
+# been: "Computer Networking A Top-Down Approach, 8th Edition" just stopped.
+
+LONG_NAME = (
+    "Computer Networking A Top-Down Approach, 8th Edition by James F. "
+    "Kurose, Keith W. Ross-Pearson-9780136681557.pdf"
+)
+
+
+@pytest.fixture
+def browser(qt_app, tmp_path):
+    from gstore.db.database import Database
+    from gstore.index import IndexStore
+    from gstore.ui.file_browser import FileBrowser
+
+    db = Database(tmp_path / "b.db").open().initialize()
+    widget = FileBrowser(IndexStore(db))
+    yield widget
+    widget.prepare_to_close()
+    db.close()
+
+
+def test_a_long_name_is_shortened_to_fit_a_tile(browser):
+    from gstore.ui.file_browser import _VIEW_GALLERY
+
+    browser._view_mode = _VIEW_GALLERY
+    shown = browser._fit_to_tile(LONG_NAME)
+
+    assert shown != LONG_NAME
+    assert len(shown) < len(LONG_NAME)
+    assert "…" in shown
+
+
+def test_it_is_shortened_from_the_middle_so_the_extension_survives(browser):
+    """What tells two files apart is usually the end, not the beginning."""
+    from gstore.ui.file_browser import _VIEW_GALLERY
+
+    browser._view_mode = _VIEW_GALLERY
+    shown = browser._fit_to_tile(LONG_NAME)
+
+    assert shown.startswith("Computer Networking")
+    assert shown.endswith(".pdf"), shown
+
+
+def test_a_short_name_is_left_exactly_alone(browser):
+    from gstore.ui.file_browser import _VIEW_GALLERY
+
+    browser._view_mode = _VIEW_GALLERY
+
+    assert browser._fit_to_tile("PKB-Data.zip") == "PKB-Data.zip"
+
+
+def test_the_tighter_grid_shortens_more_than_the_gallery(browser):
+    """The two tile sizes differ, so the budget has to follow the cell."""
+    from gstore.ui.file_browser import _VIEW_GALLERY, _VIEW_GRID
+
+    browser._view_mode = _VIEW_GALLERY
+    gallery = browser._fit_to_tile(LONG_NAME)
+    browser._view_mode = _VIEW_GRID
+    grid = browser._fit_to_tile(LONG_NAME)
+
+    assert len(grid) < len(gallery)
+
+
+def test_the_full_name_is_still_reachable(browser, tmp_path):
+    """The tile shows an abbreviation, so the tooltip must carry the rest."""
+    from gstore.index import IndexStore
+    from gstore.ui.file_browser import _VIEW_GALLERY
+
+    index = browser.index
+    index.db.conn.execute(
+        "INSERT INTO accounts(email, token_ref, status) VALUES('a@b.c','r','active')"
+    )
+    account = index.db.conn.execute("SELECT id FROM accounts").fetchone()["id"]
+    index.create_file(LONG_NAME, None, 10, account, "drive-x")
+    index.db.conn.commit()
+
+    browser._view_mode = _VIEW_GALLERY
+    browser._apply_view_mode()
+    browser.refresh()
+
+    item = next(
+        browser.entries.item(i) for i in range(browser.entries.count())
+    )
+    assert item.toolTip() == LONG_NAME
+    assert item.text() != LONG_NAME
