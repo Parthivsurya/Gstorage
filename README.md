@@ -254,7 +254,7 @@ Markdown file is public unless you add it there.
 
 ## Status
 
-Current version **0.1.16**, for macOS, Windows and Linux. A 20 GB file has been
+Current version **0.2.1**, for macOS, Windows and Linux. A 20 GB file has been
 through it end to end — up through four interruptions, back through another,
 byte-for-byte identical — and a 282-file folder has made the same round trip.
 
@@ -268,7 +268,6 @@ Known gaps, honestly:
   recipient starts that file again.
 - **Scan Drive needs the opt-in flag**, and because the full-Drive permission
   is one Google restricts, enabling it shows an "app not verified" screen.
-- Long filenames clip in Grid and Gallery view.
 
 Still ahead: code signing, and a FUSE mount exposing the pool as a real
 filesystem.

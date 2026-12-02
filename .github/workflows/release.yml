@@ -198,17 +198,19 @@ jobs:
             --repo "${GITHUB_REPOSITORY}" \
             --title "Gstore ${GITHUB_REF_NAME}" \
             --notes-file - <<'NOTES'
-          ## What's new in 0.1.16
+          ## What's new in 0.2.1
 
-          **You can see your install identifier.** 0.1.15 started counting installations: on first run Gstore asks for a random 16-character identifier and keeps it. It was stored in a file, so you had to go looking for it. It is in the window title now, beside the version — `Gstore 0.1.16 (S8gwkCXg43fLNxCN)`. Before one is issued it reads `(gstoreid)`, so the title never changes shape. Something a program sends about you should be visible in the program.
+          **The interface stops looking unfinished, particularly on Windows.**
 
-          **There is no longer a setting for it.** 0.1.15 had a checkbox on the Storage tab; it has been removed, and the privacy policy now says plainly that counting cannot be switched off, rather than offering a switch few people would ever find.
+          **One of the view buttons was an empty box on Windows.** The Grid / List / Gallery switch used three text characters, and the one chosen for Gallery lives in a part of Unicode that Windows' interface font does not cover, so it rendered as a blank rectangle. The icons are drawn now rather than typed, so they look the same everywhere and cannot depend on a font again.
 
-          **If you would rather not be counted, blocking it works completely.** Add `id.gstore.iampkb.dev` to your hosts file or firewall. An installation whose request never arrives behaves exactly like any other — the same path a first launch with no internet already takes. Nothing is retried beyond the next launch, nothing is degraded, and no feature depends on it.
+          **Long filenames were cut off mid-letter.** In Grid and Gallery the whole name was printed under the icon and ran out of room, so *"Computer Networking A Top-Down Approach, 8th Edition"* stopped dead and two files with the same opening words looked identical. Names are shortened from the middle now, the way a desktop file manager does it, so the end and the extension survive — and the full name is in the tooltip.
 
-          What is stored has not changed and is still the whole of it: the identifier and the time it was issued. No address, no country, no operating system, no version, no filename, no account. It is never sent again, so it cannot say whether you still use Gstore. The [service is about a hundred and thirty lines](https://github.com/Parthivsurya/Gstorage/blob/main/server/install-counter/app.py) and public, and the [privacy policy](https://gstore.iampkb.dev/PRIVACY) describes it exactly.
+          **The tile was too short for the label it allowed.** Its height was a fixed number, leaving room for one line and the top half of a second. It is measured from the text size now, so it is right on each platform rather than on the one it was written on.
 
-          If 0.1.15 already gave your copy an identifier, it keeps the same one — it lives outside the application and updates do not touch it.
+          **A little more room.** The row of buttons along the bottom has space between them; Windows draws controls smaller than macOS at the same size, so on a laptop that row read as crowded.
+
+          **Why 0.2.** The 0.1 series ended up carrying a lot: folder sharing, automatic index backups, a Windows installer, signed self-updating, and — in 0.1.15 — the first and only thing Gstore sends anywhere, a single request on first run so the author can tell how many people installed it. The [privacy policy](https://gstore.iampkb.dev/PRIVACY) describes exactly what is stored, and the identifier it was given is shown in the window title.
 
           ## Downloads
 
