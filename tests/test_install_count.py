@@ -364,13 +364,23 @@ def test_a_long_name_is_shortened_to_fit_a_tile(browser):
 
 
 def test_it_is_shortened_from_the_middle_so_the_extension_survives(browser):
-    """What tells two files apart is usually the end, not the beginning."""
+    """What tells two files apart is usually the end, not the beginning.
+
+    Asserted as a property rather than an exact string. The first version
+    checked for the literal prefix "Computer Networking" and passed on macOS
+    and failed on Windows, where Segoe UI is wider at the same point size and
+    only "Computer Netw" survives. How many characters fit is a font
+    measurement; that the shortening happens in the middle is the behaviour.
+    """
     from gstore.ui.file_browser import _VIEW_GALLERY
 
     browser._view_mode = _VIEW_GALLERY
     shown = browser._fit_to_tile(LONG_NAME)
 
-    assert shown.startswith("Computer Networking")
+    assert "…" in shown
+    head, _, tail = shown.partition("…")
+    assert head and LONG_NAME.startswith(head), f"head {head!r} is not a prefix"
+    assert tail and LONG_NAME.endswith(tail), f"tail {tail!r} is not a suffix"
     assert shown.endswith(".pdf"), shown
 
 
