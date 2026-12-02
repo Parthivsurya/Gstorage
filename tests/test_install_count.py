@@ -416,3 +416,41 @@ def test_the_full_name_is_still_reachable(browser, tmp_path):
     )
     assert item.toolTip() == LONG_NAME
     assert item.text() != LONG_NAME
+
+
+def test_the_tile_is_tall_enough_for_the_text_it_allows(browser):
+    """The first fix elided the name and it was *still* cut off.
+
+    The cell height was a constant: a 140px icon in a 168px cell left 28px
+    for the label, which is one line and the top of a second. Eliding to two
+    lines then produced a second line sliced through the letters. Height is
+    measured from the font now, so the two lines it permits actually fit.
+    """
+    from PySide6.QtGui import QFontMetrics
+
+    from gstore.ui.file_browser import _GRID_SIZES, _VIEW_GALLERY, _VIEW_GRID
+
+    for mode in (_VIEW_GALLERY, _VIEW_GRID):
+        browser._view_mode = mode
+        browser._apply_view_mode()
+        icon_px, _declared = _GRID_SIZES[mode]
+        line = QFontMetrics(browser.entries.font()).lineSpacing()
+        needed = icon_px + line * browser._TILE_LINES
+        assert browser.entries.gridSize().height() >= needed, mode
+
+
+def test_the_cell_follows_the_font_rather_than_a_constant(browser):
+    """Font size differs by platform and by the user's own settings."""
+    from PySide6.QtGui import QFont
+    from gstore.ui.file_browser import _VIEW_GALLERY
+
+    browser._view_mode = _VIEW_GALLERY
+    browser._apply_view_mode()
+    small = browser.entries.gridSize().height()
+
+    big = QFont(browser.entries.font())
+    big.setPointSize(big.pointSize() + 8)
+    browser.entries.setFont(big)
+    browser._apply_view_mode()
+
+    assert browser.entries.gridSize().height() > small

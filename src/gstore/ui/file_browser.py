@@ -293,6 +293,14 @@ class FileBrowser(QWidget):
             self.entries.setSpacing(0)
             return
         icon_px, cell = _GRID_SIZES[self._view_mode]
+        # Height is computed, not declared. It was a constant, and the label
+        # under a 140px icon had 28px to live in -- enough for one line and
+        # the top half of a second, so a two-line name was cut through the
+        # letters. Font size differs by platform and by the user's own
+        # settings, so the only height that is right everywhere is one
+        # measured from the font actually in use.
+        line = QFontMetrics(self.entries.font()).lineSpacing()
+        cell = QSize(cell.width(), icon_px + line * self._TILE_LINES + 16)
         self.entries.setViewMode(QListView.ViewMode.IconMode)
         self.entries.setIconSize(QSize(icon_px, icon_px))
         self.entries.setGridSize(cell)
@@ -604,7 +612,7 @@ class FileBrowser(QWidget):
         """
         _icon_px, cell = _GRID_SIZES[self._view_mode]
         # Qt draws the label inside the cell with a little padding either side.
-        usable = max(40, cell.width() - 12) * self._TILE_LINES
+        usable = max(40, cell.width() - 14) * self._TILE_LINES
         metrics = QFontMetrics(self.entries.font())
         if metrics.horizontalAdvance(name) <= usable:
             return name
