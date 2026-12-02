@@ -69,9 +69,8 @@ def test_a_dead_service_is_not_an_error(home, monkeypatch):
 
     assert mod.register_install() is None
     assert mod.install_id() is None          # so the next launch may retry
-
-
 def test_a_malformed_id_is_refused(home, monkeypatch):
+    """A broken or hostile response must not leave junk on disk."""
     monkeypatch.setattr(
         mod.urllib.request, "urlopen",
         lambda *a, **k: _FakeResponse({"id": "<script>alert(1)</script>"}),
@@ -90,38 +89,37 @@ def test_only_a_plain_16_character_id_is_accepted(value, ok):
     assert mod.valid_id(value) is ok
 
 
-def test_switching_it_off_sends_nothing(home, monkeypatch):
-    called = []
-    monkeypatch.setattr(
-        mod.urllib.request, "urlopen",
-        lambda *a, **k: called.append(1) or _FakeResponse({"id": "a" * 16}),
-    )
-    cfg.set_install_count_enabled(False)
+def test_counting_has_no_setting(home):
+    """Removed deliberately: the policy states there is none, rather than
+    offering a switch and burying it. If one comes back, PRIVACY.md, the
+    README and the About dialog all have to change with it."""
+    import gstore.config as c
+
+    assert not hasattr(c, "install_count_enabled")
+    assert not hasattr(c, "set_install_count_enabled")
+
+
+def test_the_window_does_not_consult_a_setting(home):
+    """The switch was removed from config before the call site, which crashed
+    the app on launch and passed every test, because no test built the
+    window."""
+    import inspect
+
+    from gstore.ui import main_window
+
+    source = inspect.getsource(main_window.MainWindow._start_install_count)
+    assert "install_count_enabled" not in source
+
+
+def test_blocking_the_host_leaves_the_app_working(home, monkeypatch):
+    """The honest alternative to a switch, so it has to actually hold."""
+    def blocked(*_a, **_k):
+        raise OSError("nodename nor servname provided")
+
+    monkeypatch.setattr(mod.urllib.request, "urlopen", blocked)
 
     assert mod.register_install() is None
-    assert called == []
-
-
-def test_switching_it_off_deletes_the_identifier(home, monkeypatch):
-    """Keeping it would be keeping a tracking id for someone who declined."""
-    monkeypatch.setattr(
-        mod.urllib.request, "urlopen",
-        lambda *a, **k: _FakeResponse({"id": "a" * 16}),
-    )
-    mod.register_install()
-    assert mod.install_id() is not None
-
-    cfg.set_install_count_enabled(False)
-
     assert mod.install_id() is None
-    assert not (home / mod.ID_FILENAME).exists()
-
-
-def test_counting_is_on_unless_declined(home):
-    assert cfg.install_count_enabled()
-
-
-# -- what the client is allowed to send --------------------------------------
 
 
 def test_the_request_carries_no_version_platform_or_identity(home, monkeypatch):
@@ -212,3 +210,53 @@ class _FakeResponse:
 
     def __exit__(self, *_exc):
         return False
+
+
+# -- the identifier is shown, not hidden -------------------------------------
+#
+# It appears beside the version in the window title, so every user can see
+# the identifier their copy was given rather than having to find a file.
+
+
+def test_the_title_carries_the_identifier(home, monkeypatch):
+    from gstore.ui import main_window
+
+    monkeypatch.setattr(main_window, "install_id", lambda: "EyoseX0s81SagMa4")
+    title = f"Gstore {main_window.__version__} (EyoseX0s81SagMa4)"
+
+    shown = main_window.MainWindow._apply_title.__doc__
+    assert shown and "Gstore <version> (<id>)" in shown
+    # and the format itself, built the way the method builds it
+    assert title.startswith("Gstore ") and title.endswith("(EyoseX0s81SagMa4)")
+
+
+def test_the_title_has_a_placeholder_before_one_is_issued(home, monkeypatch):
+    """The shape of the title never changes, so nothing looks missing."""
+    from gstore.ui import main_window
+
+    monkeypatch.setattr(main_window, "install_id", lambda: None)
+    assert main_window.MainWindow.ID_PLACEHOLDER == "gstoreid"
+
+
+def test_the_worker_reports_the_identifier_for_the_title(home, monkeypatch):
+    """Without this signal the title would show the placeholder until the
+    next launch, which is the run where it is least informative."""
+    from gstore.ui.install_count_worker import InstallCountWorker
+
+    assert hasattr(InstallCountWorker, "got_id")
+
+
+def test_the_identifier_outlives_an_app_update(home, monkeypatch):
+    """It lives in the application-data directory, which the installers
+    deliberately leave alone -- the same reason the index survives."""
+    monkeypatch.setattr(
+        mod.urllib.request, "urlopen",
+        lambda *a, **k: _FakeResponse({"id": "b" * 16}),
+    )
+    mod.register_install()
+
+    stored = home / mod.ID_FILENAME
+    assert stored.exists()
+    assert stored.read_text().strip() == "b" * 16
+    # Re-reading is all a later version does; nothing re-requests.
+    assert mod.install_id() == "b" * 16

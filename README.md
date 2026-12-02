@@ -26,8 +26,9 @@ between your machine and Google's servers. There is no Gstore account and
 nothing to sign up for. The one thing Gstore sends anywhere is a single
 request on first run, asking for an anonymous identifier so I can tell how
 many people installed it — the identifier and a timestamp, no address and
-nothing about you, never sent again, and switchable off. See the
-[privacy policy](PRIVACY.md).
+nothing about you, never sent again. It is not optional, and it is the
+identifier shown in the window title; the [privacy policy](PRIVACY.md) says
+what is stored, what cannot be learned from it, and how to block it.
 That holds for [sharing](#sharing-a-file-by-link) too: a shared file goes
 straight from Google to whoever holds the link, and the link itself never
 reaches a server of ours.

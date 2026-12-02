@@ -70,7 +70,6 @@ class StoragePanel(QWidget):
         layout.addWidget(self.accounts_title)
         layout.addWidget(self.account_list)
         layout.addLayout(self.button_row)
-        layout.addWidget(self.count_box)
         layout.addWidget(self.status)
         self.setLayout(layout)
 
@@ -152,19 +151,6 @@ class StoragePanel(QWidget):
         )
         self.restore_button.clicked.connect(self._on_restore_clicked)
 
-
-        # Promised in the About dialog and in PRIVACY.md, so it has to exist
-        # and it has to be findable.
-        self.count_box = QCheckBox("Let Gstore count this installation")
-        self.count_box.setToolTip(
-            "On first run Gstore asks for an anonymous identifier so the "
-            "author can tell how many people installed it. Only that "
-            "identifier and the time are stored — no address, nothing about "
-            "you or your files — and it is never sent again. Switching this "
-            "off also deletes the identifier."
-        )
-        self.count_box.setChecked(config.install_count_enabled())
-        self.count_box.toggled.connect(self._on_count_toggled)
 
         self.button_row = QHBoxLayout()
         self.button_row.addWidget(self.add_button)
@@ -479,18 +465,6 @@ class StoragePanel(QWidget):
             self.status.setText("Backup failed")
             return
         self.status.setText(f"Index backed up to {path}")
-
-    def _on_count_toggled(self, enabled: bool) -> None:
-        config.set_install_count_enabled(enabled)
-        if enabled:
-            self.status.setText(
-                "Gstore will ask to be counted once, on its next start."
-            )
-        else:
-            # set_install_count_enabled already removed the stored id.
-            self.status.setText(
-                "Not counted. Any identifier already stored has been deleted."
-            )
 
     def _apply_backup(self, path, origin: str) -> bool:
         """Ask how to use a backup, then do it. True if the index changed.

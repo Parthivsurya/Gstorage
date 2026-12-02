@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (
 )
 
 from gstore import __version__, config
+from gstore.install_id import install_id
 from gstore.applog import get as get_logger
 from gstore.db import Database
 from gstore.index import IndexStore
@@ -47,7 +48,7 @@ class MainWindow(QMainWindow):
         super().__init__()
         self.db = db
 
-        self.setWindowTitle(f"Gstore {__version__}")
+        self._apply_title()
         self.resize(820, 600)
 
         self.file_browser = FileBrowser(IndexStore(db))
@@ -147,15 +148,27 @@ class MainWindow(QMainWindow):
     def _on_backup_finished(self) -> None:
         self._backup_worker = None
 
+    # The installation's own identifier, shown beside the version. Before one
+    # has been issued the placeholder stands in, so the shape of the title
+    # never changes and nobody wonders whether something is missing.
+    ID_PLACEHOLDER = "gstoreid"
+
+    def _apply_title(self, identifier: str | None = None) -> None:
+        """Gstore <version> (<id>) -- the id is part of what the app is."""
+        shown = identifier or install_id() or self.ID_PLACEHOLDER
+        self.setWindowTitle(f"Gstore {__version__} ({shown})")
+
+    def _on_install_id(self, identifier: str) -> None:
+        self._apply_title(identifier)
+
     def _start_install_count(self) -> None:
         """Ask for an install identifier, once, on a background thread.
 
         Fire and forget: nothing waits for it, nothing is shown if it fails,
         and a dead service costs the user nothing. See gstore.install_id.
         """
-        if not config.install_count_enabled():
-            return
         worker = InstallCountWorker(self)
+        worker.got_id.connect(self._on_install_id)
         worker.finished.connect(self._on_install_count_finished)
         self._install_count_worker = worker
         worker.start()

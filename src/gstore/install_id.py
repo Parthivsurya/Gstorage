@@ -23,9 +23,13 @@ launch, with a short timeout; if the service is slow, unreachable, or gone
 for good, the app does not notice and the user is not told. A failure simply
 means the next launch tries again.
 
-Switched off with `config.install_count_enabled(False)` -- nothing is sent
-and no identifier is stored. See PRIVACY.md, which describes this in the same
-words.
+**There is no setting for this**, and the privacy policy says so rather than
+implying otherwise. What there is instead: the request is one POST to a
+single host, the service is a hundred and thirty lines of public source, the
+identifier is shown in the window title so nobody has to wonder what it is,
+and blocking `id.gstore.iampkb.dev` costs nothing -- an installation whose
+request never arrives works exactly like any other, which is the same path a
+first launch with no internet already takes.
 """
 
 from __future__ import annotations
@@ -36,7 +40,7 @@ import urllib.error
 import urllib.request
 
 from gstore.applog import get as get_logger
-from gstore.config import data_dir, install_count_enabled
+from gstore.config import data_dir
 from gstore.tls import ssl_context
 
 log = get_logger(__name__)
@@ -76,13 +80,9 @@ def install_id() -> str | None:
 def register_install() -> str | None:
     """Ask for an identifier if this installation has none. Never raises.
 
-    Returns the identifier, new or existing, or None if counting is switched
-    off or the service could not be reached. Called on a background thread at
-    startup; the result is not used for anything except being written down.
+    Returns the identifier, new or existing, or None if the service could not
+    be reached. Called on a background thread at startup.
     """
-    if not install_count_enabled():
-        return None
-
     existing = install_id()
     if existing is not None:
         return existing
@@ -125,9 +125,3 @@ def register_install() -> str | None:
     return issued
 
 
-def forget_install_id() -> None:
-    """Remove the stored identifier. Switching counting off calls this."""
-    try:
-        _path().unlink(missing_ok=True)
-    except OSError:
-        pass

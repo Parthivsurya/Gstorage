@@ -118,7 +118,9 @@ class AboutDialog(QDialog):
             "anonymous identifier so the author can tell how many people "
             "installed it. Only that identifier and the time are stored — "
             "no address, nothing about you or your files — and it is never "
-            "sent again. You can switch it off on the Storage tab."
+            "sent again. The identifier is the one in this window's title. "
+            "There is no setting for it; the privacy policy explains what is "
+            "stored and how to block it if you would rather not be counted."
         )
         summary.setWordWrap(True)
 

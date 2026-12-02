@@ -17,8 +17,9 @@ There is **one** exception to "no server", and it carries nothing of yours: the
 first time Gstore runs it asks a counting service for an anonymous identifier,
 so the developer can tell how many people installed it. That service stores the
 identifier and the time it was issued — nothing else, not even your address —
-and Gstore never sends it again. See
-[Counting installations](#counting-installations). You can switch it off.
+and Gstore never sends it again. It is **not optional** — see
+[Counting installations](#counting-installations), which says exactly what is
+stored and what cannot be learned from it.
 
 Nothing of yours is reachable by anyone else unless you choose to share a
 specific file by link — see [Sharing a file by link](#sharing-a-file-by-link).
@@ -200,10 +201,21 @@ again later would be a different feature with a different cost, and it is
 deliberately not built. The number of rows is the number of installations,
 and that is all anyone can learn from it.
 
-**Switching it off.** Set it off in the app, or create an empty file named
-`install_count.disabled` in the application-data directory listed above. Then
-nothing is sent, and any identifier already stored is deleted. Gstore works
-exactly the same either way.
+**There is no setting to turn this off.** It is one request, once, and it is
+how the author knows whether anyone uses Gstore at all. Rather than offer a
+switch and bury it, here is everything that makes it checkable:
+
+- The identifier is **shown in the window title**, beside the version — you
+  can see the one your copy was given without going looking for it.
+- It is stored in `install_id.txt` in the application-data directory above.
+  Delete that file and the next launch is counted again; there is no way to
+  make Gstore forget it was counted, because the service already has the row.
+- Blocking `id.gstore.iampkb.dev` in your hosts file or firewall works
+  completely. **An installation whose request never arrives behaves exactly
+  like any other** — the same path a first launch with no internet already
+  takes. Nothing is retried beyond the next launch, nothing is degraded, and
+  no feature depends on it.
+- The service's source is public and is about a hundred and thirty lines.
 
 **The code is public.** The service is about a hundred lines in
 `server/install-counter/app.py` in the Gstore repository, and the running
