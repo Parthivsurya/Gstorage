@@ -260,3 +260,68 @@ def test_the_identifier_outlives_an_app_update(home, monkeypatch):
     assert stored.read_text().strip() == "b" * 16
     # Re-reading is all a later version does; nothing re-requests.
     assert mod.install_id() == "b" * 16
+
+
+# -- the toolbar icons are drawn, not typed ----------------------------------
+#
+# They were unicode characters, and U+1F5BE ("FRAME WITH AN X") is in a
+# pictographs block Segoe UI does not cover -- so on Windows the Gallery
+# button rendered as an empty box. Picking a different character only moves
+# the problem; these are painted.
+
+
+@pytest.fixture(scope="module")
+def qt_app():
+    """A QApplication, because constructing a QPixmap without one aborts.
+
+    Offscreen so this works on a headless CI runner as well as a desktop.
+    """
+    import os
+
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtWidgets import QApplication
+
+    app = QApplication.instance() or QApplication([])
+    yield app
+
+
+def test_no_toolbar_icon_depends_on_a_font():
+    """If a glyph comes back, some platform will render it as a box."""
+    import inspect
+
+    from gstore.ui import file_browser
+
+    source = inspect.getsource(file_browser.FileBrowser._build_view_switch)
+    for glyph in ("▦", "≣", "🖾"):
+        assert glyph not in source, f"{glyph!r} is back in the toolbar"
+
+
+def test_the_view_icons_are_real_and_distinct(qt_app):
+    from PySide6.QtGui import QColor
+
+    from gstore.ui.view_icons import gallery_icon, grid_icon, icon_size, list_icon
+
+    seen = []
+    for make in (grid_icon, list_icon, gallery_icon):
+        icon = make(QColor(0, 0, 0))
+        assert not icon.isNull()
+        image = icon.pixmap(icon_size()).toImage()
+        assert not image.isNull()
+        # Something was actually drawn, rather than a blank square.
+        opaque = sum(
+            1 for y in range(image.height()) for x in range(image.width())
+            if image.pixelColor(x, y).alpha() > 0
+        )
+        assert 0 < opaque < image.width() * image.height(), "blank or solid"
+        seen.append(opaque)
+    assert len(set(seen)) == 3, "the three icons are not distinguishable"
+
+
+def test_the_icons_carry_more_than_one_size(qt_app):
+    """A single 16px pixmap scaled up is what made them blurry on Retina."""
+    from PySide6.QtGui import QColor
+
+    from gstore.ui.view_icons import grid_icon
+
+    icon = grid_icon(QColor(0, 0, 0))
+    assert len(icon.availableSizes()) >= 2

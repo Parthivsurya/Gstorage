@@ -58,6 +58,12 @@ from gstore.ui.share_worker import (
     UnshareWorker,
 )
 from gstore.ui.thumbnail_worker import ThumbnailWorker
+from gstore.ui.view_icons import (
+    gallery_icon,
+    grid_icon,
+    icon_size,
+    list_icon,
+)
 from gstore.ui.folder_download_worker import FolderDownloadWorker
 from gstore.ui.folder_upload_worker import FolderUploadWorker
 from gstore.ui.upload_worker import UploadWorker
@@ -189,6 +195,11 @@ class FileBrowser(QWidget):
         self.scan_button.clicked.connect(self._on_scan_toggle)
 
         buttons = QHBoxLayout()
+        # Nine controls in a row read as cramped on a 1x display, where
+        # Windows draws them smaller than macOS does at the same point size.
+        # A little space between them costs nothing on a big screen and is
+        # the difference between "dense" and "crowded" on a laptop.
+        buttons.setSpacing(8)
         for button in (
             self.upload_button,
             self.upload_folder_button,
@@ -223,6 +234,7 @@ class FileBrowser(QWidget):
         self.transfer_status.setStyleSheet("color: #888;")
 
         layout = QVBoxLayout()
+        layout.setSpacing(10)
         layout.addLayout(top_row)
         layout.addWidget(breadcrumb_box)
         layout.addWidget(self.entries)
@@ -237,20 +249,28 @@ class FileBrowser(QWidget):
     # -- view modes -----------------------------------------------------------
 
     def _build_view_switch(self) -> QHBoxLayout:
-        """Segmented Grid / List / Gallery control (icons via unicode glyphs)."""
+        """Segmented Grid / List / Gallery control.
+
+        The icons are painted, not typed. They used to be unicode glyphs, and
+        the Gallery one lived in a pictographs block Segoe UI does not cover,
+        so on Windows that button was an empty box. See gstore.ui.view_icons.
+        """
         row = QHBoxLayout()
         row.setSpacing(0)
         self._view_group = QButtonGroup(self)
+        colour = self.palette().buttonText().color()
         specs = [
-            (_VIEW_GRID, "▦", "Grid — thumbnails in a wrapping grid"),
-            (_VIEW_LIST, "≣", "List — one detailed row per file"),
-            (_VIEW_GALLERY, "🖾", "Gallery — large Drive previews"),
+            (_VIEW_GRID, grid_icon(colour), "Grid — thumbnails in a wrapping grid"),
+            (_VIEW_LIST, list_icon(colour), "List — one detailed row per file"),
+            (_VIEW_GALLERY, gallery_icon(colour), "Gallery — large Drive previews"),
         ]
-        for mode, glyph, tip in specs:
-            button = QPushButton(glyph)
+        for mode, icon, tip in specs:
+            button = QPushButton()
+            button.setIcon(icon)
+            button.setIconSize(icon_size())
             button.setCheckable(True)
             button.setToolTip(tip)
-            button.setFixedWidth(36)
+            button.setFixedWidth(40)
             button.setChecked(mode == self._view_mode)
             button.clicked.connect(lambda _=False, m=mode: self._set_view_mode(m))
             self._view_group.addButton(button)
