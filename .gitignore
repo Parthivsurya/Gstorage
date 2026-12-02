@@ -54,3 +54,7 @@ packaging/make_release_card.py
 
 # Arena tournament state — large, local, and not part of the project.
 .arena/
+
+# Launch video output from /brag — build artefacts, not source.
+brag-output/
+brag-output-*/

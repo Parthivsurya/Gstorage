@@ -222,3 +222,34 @@ def set_drive_backup_enabled(enabled: bool) -> None:
         flag.touch()
     else:
         flag.unlink(missing_ok=True)
+
+
+# Counting installations.
+#
+# Gstore has no accounts and no analytics, so there is no way to know whether
+# anyone uses it. On first run it asks a small service for one opaque
+# identifier and keeps it here. The service stores that identifier and the
+# moment it was issued, and nothing else -- no address, no platform, no
+# version, no second request. The count of identifiers is the count of
+# installations, which is the only question it answers.
+#
+# It is never sent again, so nothing here reveals whether an installation is
+# still in use. See gstore.install_id and the matching section of PRIVACY.md.
+INSTALL_COUNT_FLAG_FILENAME = "install_count.disabled"
+
+
+def install_count_enabled() -> bool:
+    """Whether to ask for an install identifier on first run."""
+    return not (data_dir() / INSTALL_COUNT_FLAG_FILENAME).exists()
+
+
+def set_install_count_enabled(enabled: bool) -> None:
+    """Persist the choice. Switching off also forgets the identifier."""
+    flag = data_dir() / INSTALL_COUNT_FLAG_FILENAME
+    if enabled:
+        flag.unlink(missing_ok=True)
+    else:
+        flag.touch()
+        # Keeping it would be keeping a tracking id for someone who asked
+        # not to be counted.
+        (data_dir() / "install_id.txt").unlink(missing_ok=True)

@@ -30,6 +30,7 @@ from gstore.db import Database
 from gstore.index import IndexStore
 from gstore.ui.about_dialog import AboutDialog
 from gstore.ui.backup_worker import BackupWorker
+from gstore.ui.install_count_worker import InstallCountWorker
 from gstore.ui.file_browser import FileBrowser
 from gstore.ui.storage_panel import StoragePanel
 from gstore.ui.update_download_worker import UpdateDownloadWorker
@@ -93,8 +94,10 @@ class MainWindow(QMainWindow):
         self._installing = False
         self._pending_release = None
         self._backup_worker: BackupWorker | None = None
+        self._install_count_worker: InstallCountWorker | None = None
         self._start_update_check()
         self._start_backups()
+        self._start_install_count()
 
     # -- automatic index backups ----------------------------------------------
     #
@@ -143,6 +146,22 @@ class MainWindow(QMainWindow):
 
     def _on_backup_finished(self) -> None:
         self._backup_worker = None
+
+    def _start_install_count(self) -> None:
+        """Ask for an install identifier, once, on a background thread.
+
+        Fire and forget: nothing waits for it, nothing is shown if it fails,
+        and a dead service costs the user nothing. See gstore.install_id.
+        """
+        if not config.install_count_enabled():
+            return
+        worker = InstallCountWorker(self)
+        worker.finished.connect(self._on_install_count_finished)
+        self._install_count_worker = worker
+        worker.start()
+
+    def _on_install_count_finished(self) -> None:
+        self._install_count_worker = None
 
     def _on_about(self) -> None:
         AboutDialog(self).exec()
@@ -409,6 +428,9 @@ class MainWindow(QMainWindow):
         worker = self._update_worker
         if worker is not None and worker.isRunning():
             worker.wait(2000)  # a bounded GET; it will be done or timed out
+        counter = self._install_count_worker
+        if counter is not None and counter.isRunning():
+            counter.wait(7000)      # every thread this window owns, or abort()
         backup = self._backup_worker
         if backup is not None and backup.isRunning():
             # Snapshotting the index takes a moment, and quitting during it

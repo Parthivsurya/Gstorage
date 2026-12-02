@@ -1,0 +1,30 @@
+[Unit]
+Description=Gstore install counter
+After=network.target
+
+[Service]
+Type=simple
+User=gstorecount
+Group=gstorecount
+Environment=GSTORE_COUNTER_DB=/var/lib/gstore-install-counter/installs.db
+Environment=GSTORE_COUNTER_HOST=127.0.0.1
+Environment=GSTORE_COUNTER_PORT=8787
+ExecStart=/usr/bin/python3 /opt/gstore-install-counter/app.py
+Restart=on-failure
+RestartSec=3
+
+# It writes one SQLite file and talks to nobody. Everything else is closed,
+# because this shares a box with a production API.
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/gstore-install-counter
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6
+MemoryMax=64M
+TasksMax=32
+
+[Install]
+WantedBy=multi-user.target

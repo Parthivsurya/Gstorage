@@ -113,7 +113,12 @@ class AboutDialog(QDialog):
             "Gstore pools several of your own Google accounts into one "
             "virtual drive. Files move directly between your machine and "
             "Google; there is no server in between and nothing of yours "
-            "reaches the author."
+            "reaches the author.\n\n"
+            "Once, on its first run, Gstore asks a counting service for an "
+            "anonymous identifier so the author can tell how many people "
+            "installed it. Only that identifier and the time are stored — "
+            "no address, nothing about you or your files — and it is never "
+            "sent again. You can switch it off on the Storage tab."
         )
         summary.setWordWrap(True)
 

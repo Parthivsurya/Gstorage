@@ -1,0 +1,214 @@
+"""Counting installations, and the limits the privacy policy promises.
+
+Gstore's strongest claim is that nothing of yours reaches the author. This
+feature is the single exception, so what it may and may not do is written
+down in PRIVACY.md — and these tests are what keep the code and that
+document saying the same thing.
+"""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+import sys
+from pathlib import Path
+
+import pytest
+
+import gstore.config as cfg
+from gstore import install_id as mod
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "server" / "install-counter"))
+import app as counter  # noqa: E402
+
+
+@pytest.fixture
+def home(tmp_path, monkeypatch):
+    monkeypatch.setattr(cfg, "data_dir", lambda: tmp_path)
+    monkeypatch.setattr(mod, "data_dir", lambda: tmp_path)
+    return tmp_path
+
+
+# -- the client --------------------------------------------------------------
+
+
+def test_nothing_is_stored_before_a_first_run(home):
+    assert mod.install_id() is None
+
+
+def test_an_issued_id_is_remembered(home, monkeypatch):
+    monkeypatch.setattr(mod, "_post", lambda: "abcdEFGH12345678", raising=False)
+    monkeypatch.setattr(
+        mod.urllib.request, "urlopen",
+        lambda *a, **k: _FakeResponse({"id": "abcdEFGH12345678"}),
+    )
+    assert mod.register_install() == "abcdEFGH12345678"
+    assert mod.install_id() == "abcdEFGH12345678"
+
+
+def test_it_is_asked_for_only_once(home, monkeypatch):
+    calls = []
+
+    def fake(*_a, **_k):
+        calls.append(1)
+        return _FakeResponse({"id": "a" * 16})
+
+    monkeypatch.setattr(mod.urllib.request, "urlopen", fake)
+    mod.register_install()
+    mod.register_install()
+    mod.register_install()
+    assert len(calls) == 1, "an identifier must be requested once per install"
+
+
+def test_a_dead_service_is_not_an_error(home, monkeypatch):
+    """The user is never told, and the app never waits twice."""
+    def boom(*_a, **_k):
+        raise OSError("no route to host")
+
+    monkeypatch.setattr(mod.urllib.request, "urlopen", boom)
+
+    assert mod.register_install() is None
+    assert mod.install_id() is None          # so the next launch may retry
+
+
+def test_a_malformed_id_is_refused(home, monkeypatch):
+    monkeypatch.setattr(
+        mod.urllib.request, "urlopen",
+        lambda *a, **k: _FakeResponse({"id": "<script>alert(1)</script>"}),
+    )
+
+    assert mod.register_install() is None
+    assert mod.install_id() is None
+
+
+@pytest.mark.parametrize(
+    "value,ok",
+    [("abcdEFGH12345678", True), ("short", False), ("a" * 17, False),
+     ("has-a-dash-1234x", False), ("", False), ("../../etc/passwd", False)],
+)
+def test_only_a_plain_16_character_id_is_accepted(value, ok):
+    assert mod.valid_id(value) is ok
+
+
+def test_switching_it_off_sends_nothing(home, monkeypatch):
+    called = []
+    monkeypatch.setattr(
+        mod.urllib.request, "urlopen",
+        lambda *a, **k: called.append(1) or _FakeResponse({"id": "a" * 16}),
+    )
+    cfg.set_install_count_enabled(False)
+
+    assert mod.register_install() is None
+    assert called == []
+
+
+def test_switching_it_off_deletes_the_identifier(home, monkeypatch):
+    """Keeping it would be keeping a tracking id for someone who declined."""
+    monkeypatch.setattr(
+        mod.urllib.request, "urlopen",
+        lambda *a, **k: _FakeResponse({"id": "a" * 16}),
+    )
+    mod.register_install()
+    assert mod.install_id() is not None
+
+    cfg.set_install_count_enabled(False)
+
+    assert mod.install_id() is None
+    assert not (home / mod.ID_FILENAME).exists()
+
+
+def test_counting_is_on_unless_declined(home):
+    assert cfg.install_count_enabled()
+
+
+# -- what the client is allowed to send --------------------------------------
+
+
+def test_the_request_carries_no_version_platform_or_identity(home, monkeypatch):
+    """The body and headers are the whole attack surface for scope creep."""
+    seen = {}
+
+    def capture(request, *_a, **_k):
+        seen["headers"] = {k.lower(): v for k, v in request.header_items()}
+        seen["body"] = request.data
+        return _FakeResponse({"id": "a" * 16})
+
+    monkeypatch.setattr(mod.urllib.request, "urlopen", capture)
+    mod.register_install()
+
+    blob = (json.dumps(seen["headers"]) + str(seen["body"])).lower()
+    for forbidden in ("gstore/0", "darwin", "windows", "linux", "version",
+                      "x-", "mac", "@", "python"):
+        assert forbidden not in blob, f"the request leaks {forbidden!r}: {blob}"
+    assert seen["body"] == b"{}"
+
+
+# -- the service -------------------------------------------------------------
+
+
+def test_the_table_has_exactly_two_columns(tmp_path, monkeypatch):
+    """PRIVACY.md says 'one row, two columns'. This is that sentence."""
+    monkeypatch.setattr(counter, "DB_PATH", str(tmp_path / "c.db"))
+    conn = counter.connect()
+    try:
+        columns = [r[1] for r in conn.execute("PRAGMA table_info(installs)")]
+    finally:
+        conn.close()
+    assert columns == ["id", "created_at"]
+
+
+def test_the_service_issues_unique_ids(tmp_path, monkeypatch):
+    monkeypatch.setattr(counter, "DB_PATH", str(tmp_path / "c.db"))
+    conn = counter.connect()
+    try:
+        issued = {counter.issue(conn) for _ in range(200)}
+        assert len(issued) == 200
+        assert counter.total(conn) == 200
+    finally:
+        conn.close()
+
+
+def test_issued_ids_match_what_the_client_will_accept(tmp_path, monkeypatch):
+    monkeypatch.setattr(counter, "DB_PATH", str(tmp_path / "c.db"))
+    conn = counter.connect()
+    try:
+        for _ in range(50):
+            assert mod.valid_id(counter.issue(conn))
+    finally:
+        conn.close()
+
+
+def test_the_service_has_no_other_tables(tmp_path, monkeypatch):
+    """Nothing to join to is a property worth asserting, not assuming."""
+    monkeypatch.setattr(counter, "DB_PATH", str(tmp_path / "c.db"))
+    conn = counter.connect()
+    try:
+        tables = {
+            r[0] for r in conn.execute(
+                "SELECT name FROM sqlite_master WHERE type='table'"
+            )
+        } - {"sqlite_sequence"}
+    finally:
+        conn.close()
+    assert tables == {"installs"}
+
+
+def test_the_service_never_logs_a_client_address():
+    """BaseHTTPRequestHandler writes the address to stderr by default, and
+    journald would keep it. The override must stay."""
+    assert counter.Handler.log_message is not \
+        __import__("http.server", fromlist=["x"]).BaseHTTPRequestHandler.log_message
+
+
+class _FakeResponse:
+    def __init__(self, payload):
+        self._b = json.dumps(payload).encode()
+
+    def read(self, _n=None):
+        return self._b
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_exc):
+        return False

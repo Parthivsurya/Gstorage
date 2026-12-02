@@ -22,8 +22,12 @@ and coming back. Several chunks are fetched at once; one at a time was roughly
 four times slower.*
 
 It is a desktop app, and it is **local-only**. File bytes travel straight
-between your machine and Google's servers. There is no Gstore server, no Gstore
-account, and nothing to sign up for — see the [privacy policy](PRIVACY.md).
+between your machine and Google's servers. There is no Gstore account and
+nothing to sign up for. The one thing Gstore sends anywhere is a single
+request on first run, asking for an anonymous identifier so I can tell how
+many people installed it — the identifier and a timestamp, no address and
+nothing about you, never sent again, and switchable off. See the
+[privacy policy](PRIVACY.md).
 That holds for [sharing](#sharing-a-file-by-link) too: a shared file goes
 straight from Google to whoever holds the link, and the link itself never
 reaches a server of ours.
