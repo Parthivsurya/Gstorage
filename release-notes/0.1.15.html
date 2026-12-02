@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gstore 0.1.15 Release Notes</title>
+<meta name="description" content="Release notes for Gstore 0.1.15 — a crash on quit is fixed, and Gstore now counts how many people installed it.">
+<style>
+  :root {
+    --bg: #ffffff; --fg: #1b1f24; --muted: #5b6672; --rule: #e3e7eb;
+    --accent: #2d4f7c; --code-bg: #f4f6f8;
+    --warn-bg: #fff8e6; --warn-rule: #e0c069; --measure: 46rem;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg:#15181c; --fg:#e6e9ec; --muted:#9aa5b1; --rule:#2b3139;
+      --accent:#8fb6e8; --code-bg:#1e232a; --warn-bg:#2a2418; --warn-rule:#6d5a2a;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg:#15181c; --fg:#e6e9ec; --muted:#9aa5b1; --rule:#2b3139;
+    --accent:#8fb6e8; --code-bg:#1e232a; --warn-bg:#2a2418; --warn-rule:#6d5a2a;
+  }
+  body { background:var(--bg); color:var(--fg); margin:0;
+         padding-block:3rem; padding-inline:1rem;
+         font:16px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+              "Helvetica Neue", Arial, sans-serif; -webkit-font-smoothing:antialiased; }
+  main { max-width:var(--measure); margin:0 auto; }
+  h1 { font-size:2.1rem; line-height:1.2; margin:0 0 .3rem; letter-spacing:-.02em; }
+  h2 { font-size:1.35rem; margin:2.5rem 0 .75rem; padding-top:1.5rem;
+       border-top:1px solid var(--rule); letter-spacing:-.01em; }
+  a { color:var(--accent); }
+  .sub { color:var(--muted); margin:0 0 2rem; }
+  .lede { font-size:1.1rem; }
+  code, pre { font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+              font-size:.875em; }
+  code { background:var(--code-bg); padding:.12em .35em; border-radius:3px; }
+  pre { background:var(--code-bg); padding:.9rem 1rem; border-radius:6px;
+        overflow-x:auto; line-height:1.5; }
+  pre code { background:none; padding:0; }
+  .note { background:var(--warn-bg); border-left:3px solid var(--warn-rule);
+          padding:.85rem 1rem; border-radius:0 5px 5px 0; margin:1.25rem 0; }
+  .note p:first-child { margin-top:0; } .note p:last-child { margin-bottom:0; }
+  .masthead { display:flex; align-items:center; gap:.9rem; margin-bottom:.3rem; }
+  .masthead img { width:56px; height:56px; border-radius:12px; flex:none; }
+  .masthead h1 { margin:0; }
+  @media (max-width:28rem) { .masthead img { width:44px; height:44px; } }
+  footer { margin-top:3.5rem; padding-top:1.5rem; border-top:1px solid var(--rule);
+           color:var(--muted); font-size:.9rem; }
+</style>
+</head>
+<body>
+<main>
+</head>
+<body>
+<main>
+
+<div class="masthead">
+  <img src="../assets/gstore_logo_120.png" alt="" width="120" height="120">
+  <h1>Gstore 0.1.15</h1>
+</div>
+<p class="sub">2 December 2026 &middot; previous release <code>0.1.14</code></p>
+
+<p class="lede">
+  A crash on quit, and the first thing Gstore has ever sent anywhere.
+</p>
+
+<h2>Gstore could crash when you closed it</h2>
+
+<p>
+  If you quit while Gstore was still doing something in the background &mdash;
+  most often refreshing account usage, which it does a second or two after
+  launch &mdash; it could abort instead of closing. Open it and quit again
+  quickly and you would see it. This was true of every version ever released.
+</p>
+
+<p>
+  Nothing was ever at risk: the index is written as it goes and the crash
+  happened on the way out, after the work was done. It was ugly rather than
+  dangerous. It is fixed, and there is now a test that fails if any future
+  background job is added without being closed down properly.
+</p>
+
+<h2>Gstore counts installations now &mdash; and that is new</h2>
+
+<p>
+  Until this release Gstore sent <strong>nothing, anywhere</strong>. There
+  were no accounts, no analytics, and so no way of telling whether anybody
+  used it. Download counts do not answer that: they count downloads, and a
+  reinstall looks like a new person.
+</p>
+
+<p>
+  So the first time Gstore runs, it makes <strong>one</strong> request and is
+  given a random 16-character identifier, which it writes to its settings
+  folder and <strong>never sends again</strong>. The service keeps one row:
+  that identifier, and the time it was issued.
+</p>
+
+<div class="note">
+  <p>
+    <strong>No IP address is recorded.</strong> The web server in front of
+    the service has access logging switched off, the client address is not
+    passed through to the service, and the service's own logging of it is
+    disabled. No country, no operating system, no version, no filename, no
+    account, no machine name. There is no second table and nothing to join
+    to.
+  </p>
+</div>
+
+<p>
+  What it cannot tell anyone is as deliberate as what it can: not whether you
+  still use Gstore, not how often, not what you keep in it, not anything at
+  all after that first second. Counting again later would be a different
+  feature with a different cost, and it is not built.
+</p>
+
+<p>
+  <strong>You can switch it off</strong> &mdash; Storage tab,
+  <em>"Let Gstore count this installation"</em>. Nothing is sent, and any
+  identifier already stored is deleted.
+</p>
+
+<p>
+  The <a href="https://github.com/Parthivsurya/Gstorage/blob/main/server/install-counter/app.py">service
+  is about a hundred and thirty lines</a> and the source is public, so the
+  claim can be checked rather than taken on trust. The
+  <a href="https://gstore.iampkb.dev/PRIVACY#counting-installations">privacy
+  policy</a> has been rewritten to describe it exactly &mdash; it previously
+  said Gstore ran no server at all, and that sentence would have become
+  false with this release.
+</p>
+
+<h2>Upgrading</h2>
+
+<p>
+  Press <strong>Download</strong> on the update notice. If you would rather
+  not be counted, switch it off on the Storage tab before or after
+  updating &mdash; the first request happens about half a minute after
+  Gstore starts.
+</p>
+
+<footer>
+  <p>
+    <a href="https://github.com/Parthivsurya/Gstorage/releases/tag/v0.1.15">Release on GitHub</a>
+    &middot; <a href="https://github.com/Parthivsurya/Gstorage/compare/v0.1.14...v0.1.15">Full diff from 0.1.14</a>
+    &middot; <a href="./">All release notes</a>
+    &middot; <a href="../">Gstore</a>
+  </p>
+</footer>
+
+</main>
+</body>
+</html>
