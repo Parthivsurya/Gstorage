@@ -198,19 +198,17 @@ jobs:
             --repo "${GITHUB_REPOSITORY}" \
             --title "Gstore ${GITHUB_REF_NAME}" \
             --notes-file - <<'NOTES'
-          ## What's new in 0.1.15
+          ## What's new in 0.1.16
 
-          **Gstore could crash when you closed it.** If you quit while it was still working in the background — most often refreshing account usage, which happens a second or two after launch — it could abort instead of closing. This was true of every version ever released. Nothing was ever at risk: the index is written as it goes and the crash happened on the way out. Fixed, with a test that fails if a future background job is added without being shut down properly.
+          **You can see your install identifier.** 0.1.15 started counting installations: on first run Gstore asks for a random 16-character identifier and keeps it. It was stored in a file, so you had to go looking for it. It is in the window title now, beside the version — `Gstore 0.1.16 (S8gwkCXg43fLNxCN)`. Before one is issued it reads `(gstoreid)`, so the title never changes shape. Something a program sends about you should be visible in the program.
 
-          **Gstore counts installations now — and that is new.** Until this release it sent nothing, anywhere. There were no accounts and no analytics, so there was no way to tell whether anybody used it; download counts do not answer that, because a reinstall looks like a new person.
+          **There is no longer a setting for it.** 0.1.15 had a checkbox on the Storage tab; it has been removed, and the privacy policy now says plainly that counting cannot be switched off, rather than offering a switch few people would ever find.
 
-          The first time Gstore runs it makes **one** request and is given a random 16-character identifier, which it writes to its settings folder and **never sends again**. The service keeps one row: that identifier and the time it was issued.
+          **If you would rather not be counted, blocking it works completely.** Add `id.gstore.iampkb.dev` to your hosts file or firewall. An installation whose request never arrives behaves exactly like any other — the same path a first launch with no internet already takes. Nothing is retried beyond the next launch, nothing is degraded, and no feature depends on it.
 
-          **No IP address is recorded.** Access logging is off on the web server in front of it, the client address is not passed through to the service, and the service's own logging of it is disabled. No country, no operating system, no version, no filename, no account, no machine name. There is no second table and nothing to join to. It cannot tell anyone whether you still use Gstore, how often, or what you keep in it.
+          What is stored has not changed and is still the whole of it: the identifier and the time it was issued. No address, no country, no operating system, no version, no filename, no account. It is never sent again, so it cannot say whether you still use Gstore. The [service is about a hundred and thirty lines](https://github.com/Parthivsurya/Gstorage/blob/main/server/install-counter/app.py) and public, and the [privacy policy](https://gstore.iampkb.dev/PRIVACY) describes it exactly.
 
-          **You can switch it off** — Storage tab, "Let Gstore count this installation". Nothing is sent, and any identifier already stored is deleted.
-
-          The [service is about a hundred and thirty lines](https://github.com/Parthivsurya/Gstorage/blob/main/server/install-counter/app.py) and its source is public, so the claim can be checked rather than believed. The [privacy policy](https://gstore.iampkb.dev/PRIVACY) has been rewritten to describe it exactly — it previously said Gstore ran no server at all, and that sentence would have become false with this release.
+          If 0.1.15 already gave your copy an identifier, it keeps the same one — it lives outside the application and updates do not touch it.
 
           ## Downloads
 

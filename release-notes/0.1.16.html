@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gstore 0.1.16 Release Notes</title>
+<meta name="description" content="Release notes for Gstore 0.1.16 — your install identifier is now shown in the window title, and the setting that hid it is gone.">
+<style>
+  :root {
+    --bg: #ffffff; --fg: #1b1f24; --muted: #5b6672; --rule: #e3e7eb;
+    --accent: #2d4f7c; --code-bg: #f4f6f8;
+    --warn-bg: #fff8e6; --warn-rule: #e0c069; --measure: 46rem;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg:#15181c; --fg:#e6e9ec; --muted:#9aa5b1; --rule:#2b3139;
+      --accent:#8fb6e8; --code-bg:#1e232a; --warn-bg:#2a2418; --warn-rule:#6d5a2a;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg:#15181c; --fg:#e6e9ec; --muted:#9aa5b1; --rule:#2b3139;
+    --accent:#8fb6e8; --code-bg:#1e232a; --warn-bg:#2a2418; --warn-rule:#6d5a2a;
+  }
+  body { background:var(--bg); color:var(--fg); margin:0;
+         padding-block:3rem; padding-inline:1rem;
+         font:16px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+              "Helvetica Neue", Arial, sans-serif; -webkit-font-smoothing:antialiased; }
+  main { max-width:var(--measure); margin:0 auto; }
+  h1 { font-size:2.1rem; line-height:1.2; margin:0 0 .3rem; letter-spacing:-.02em; }
+  h2 { font-size:1.35rem; margin:2.5rem 0 .75rem; padding-top:1.5rem;
+       border-top:1px solid var(--rule); letter-spacing:-.01em; }
+  a { color:var(--accent); }
+  .sub { color:var(--muted); margin:0 0 2rem; }
+  .lede { font-size:1.1rem; }
+  code, pre { font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+              font-size:.875em; }
+  code { background:var(--code-bg); padding:.12em .35em; border-radius:3px; }
+  pre { background:var(--code-bg); padding:.9rem 1rem; border-radius:6px;
+        overflow-x:auto; line-height:1.5; }
+  pre code { background:none; padding:0; }
+  .note { background:var(--warn-bg); border-left:3px solid var(--warn-rule);
+          padding:.85rem 1rem; border-radius:0 5px 5px 0; margin:1.25rem 0; }
+  .note p:first-child { margin-top:0; } .note p:last-child { margin-bottom:0; }
+  .masthead { display:flex; align-items:center; gap:.9rem; margin-bottom:.3rem; }
+  .masthead img { width:56px; height:56px; border-radius:12px; flex:none; }
+  .masthead h1 { margin:0; }
+  @media (max-width:28rem) { .masthead img { width:44px; height:44px; } }
+  footer { margin-top:3.5rem; padding-top:1.5rem; border-top:1px solid var(--rule);
+           color:var(--muted); font-size:.9rem; }
+</style>
+</head>
+<body>
+<main>
+</head>
+<body>
+<main>
+
+<div class="masthead">
+  <img src="../assets/gstore_logo_120.png" alt="" width="120" height="120">
+  <h1>Gstore 0.1.16</h1>
+</div>
+<p class="sub">2 December 2026 &middot; previous release <code>0.1.15</code></p>
+
+<p class="lede">
+  Your install identifier is now on screen, and the setting that hid the
+  question is gone.
+</p>
+
+<h2>You can see your identifier</h2>
+
+<p>
+  0.1.15 started counting installations: on first run Gstore asks for a
+  random 16-character identifier and keeps it. It was stored in a file, which
+  meant you had to go looking for it.
+</p>
+
+<p>
+  It is in the window title now, beside the version:
+</p>
+
+<p style="text-align:center;font-size:1.15rem;margin:1.4rem 0;">
+  <code>Gstore 0.1.16 (S8gwkCXg43fLNxCN)</code>
+</p>
+
+<p>
+  Before one has been issued it reads <code>(gstoreid)</code>, so the title
+  never changes shape and nothing looks missing. Something a program sends
+  about you should be visible in the program.
+</p>
+
+<h2>There is no longer a setting for it</h2>
+
+<p>
+  0.1.15 had a checkbox on the Storage tab. It has been removed, and the
+  privacy policy now says plainly that there is no way to switch counting
+  off, rather than offering a switch few people would ever find.
+</p>
+
+<div class="note">
+  <p>
+    <strong>If you would rather not be counted, blocking it works
+    completely.</strong> Add <code>id.gstore.iampkb.dev</code> to your hosts
+    file or firewall. An installation whose request never arrives behaves
+    exactly like any other &mdash; the same path a first launch with no
+    internet already takes. Nothing is retried beyond the next launch,
+    nothing is degraded, and no feature depends on it.
+  </p>
+</div>
+
+<p>
+  What is stored has not changed and is still the whole of it: the identifier
+  and the time it was issued. No address, no country, no operating system, no
+  version, no filename, no account. It is never sent again, so it cannot say
+  whether you still use Gstore. The
+  <a href="https://github.com/Parthivsurya/Gstorage/blob/main/server/install-counter/app.py">service
+  is about a hundred and thirty lines</a> and public, and the
+  <a href="https://gstore.iampkb.dev/PRIVACY#counting-installations">privacy
+  policy</a> describes it exactly.
+</p>
+
+<h2>Upgrading</h2>
+
+<p>
+  Press <strong>Download</strong> on the update notice. If 0.1.15 already
+  gave your copy an identifier, it keeps the same one &mdash; it lives
+  outside the application and updates do not touch it.
+</p>
+
+<footer>
+  <p>
+    <a href="https://github.com/Parthivsurya/Gstorage/releases/tag/v0.1.16">Release on GitHub</a>
+    &middot; <a href="https://github.com/Parthivsurya/Gstorage/compare/v0.1.15...v0.1.16">Full diff from 0.1.15</a>
+    &middot; <a href="./">All release notes</a>
+    &middot; <a href="../">Gstore</a>
+  </p>
+</footer>
+
+</main>
+</body>
+</html>
