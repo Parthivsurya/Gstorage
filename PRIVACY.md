@@ -13,13 +13,11 @@ your machine and Google** and never passes through, nor is stored on, any server
 operated by the developer. The developer never receives your files, your account
 contents, or your credentials.
 
-There is **one** exception to "no server", and it carries nothing of yours: the
-first time Gstore runs it asks a counting service for an anonymous identifier,
-so the developer can tell how many people installed it. That service stores the
-identifier and the time it was issued — nothing else, not even your address —
-and Gstore never sends it again. It is **not optional** — see
-[Counting installations](#counting-installations), which says exactly what is
-stored and what cannot be learned from it.
+Gstore sends one thing, once. The first time it runs it asks for an anonymous
+identifier — a Gstore ID — and keeps it. The service that issues it stores that
+identifier and the time it was issued, and nothing else: not your address, not
+your name, not anything about your files or accounts. Gstore never sends it
+again. See [Counting installations](#counting-installations).
 
 Nothing of yours is reachable by anyone else unless you choose to share a
 specific file by link — see [Sharing a file by link](#sharing-a-file-by-link).
@@ -173,9 +171,8 @@ saving it. Nothing about the download reaches the sender or us.
 
 ## Counting installations
 
-Gstore has no accounts and no analytics, so without this there is no way to
-know whether anybody uses it. Download counts do not answer it — they count
-downloads, not people, and a reinstall looks like a new person.
+Every installation of Gstore is given a Gstore ID. It is how the developer
+knows how many people use it.
 
 **What happens.** The first time Gstore runs, it makes one request to
 `id.gstore.iampkb.dev` and is given a random 16-character identifier. That
@@ -201,9 +198,7 @@ again later would be a different feature with a different cost, and it is
 deliberately not built. The number of rows is the number of installations,
 and that is all anyone can learn from it.
 
-**There is no setting to turn this off.** It is one request, once, and it is
-how the author knows whether anyone uses Gstore at all. Rather than offer a
-switch and bury it, here is everything that makes it checkable:
+**There is no setting to turn this off.** What there is instead:
 
 - The identifier is **shown in the window title**, beside the version — you
   can see the one your copy was given without going looking for it.

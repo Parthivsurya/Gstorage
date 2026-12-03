@@ -204,7 +204,7 @@ jobs:
 
           Most of us have several Google accounts with 15 GB sitting unused in each. Gstore links the accounts you already own and shows their free space as a single drive on your desktop. Files move straight between your machine and Google. A file too big for any one account is split across several and comes back whole. You can share a file, or an entire folder, with one link that needs no account at all.
 
-          **Why 1.0 now.** Nothing here is new — folder upload and download, folder sharing, chunked transfers, a Windows installer, signed self-updating, automatic index backups and a repair pass all arrived over the last six weeks. 1.0.0 marks the point where Gstore is being shown to people rather than tested by the person who wrote it.
+          **What is in it.** Folder upload and download, folder sharing, transfers split across accounts, a Windows installer, signed self-updating, automatic index backups and a repair pass that reconciles against Drive. All of it arrived over the last six weeks; 1.0.0 is where it stops being a thing in progress.
 
           **Honest about what it is not.** Not code-signed, so macOS and Windows both warn on first open — see below. A shared download cannot be resumed yet: if the connection drops, that file starts again. And the index is the only record of which account each file lives on, so leave the automatic backups on.
 

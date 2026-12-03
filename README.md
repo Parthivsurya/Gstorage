@@ -27,19 +27,18 @@ nothing to sign up for. That holds for [sharing](#sharing-a-file-by-link)
 too: a shared file goes straight from Google to whoever holds the link, and
 the link itself never reaches a server of ours.
 
-**One exception, and it carries nothing of yours: a unique Gstore ID is
-created for every installation, by the server.** On first run Gstore asks
-for one, is given 16 random characters, and keeps it — it is the ID shown in
-the window title next to the version. That is the only thing Gstore ever
-sends anywhere, and it is sent once: the server stores the ID and the time
-it was issued, and nothing else. No address, no name, no machine, nothing
-about your files or accounts. It is how I can tell how many people installed
-Gstore, and it is all it can tell me — not whether you still use it, not how
-often, not what you keep in it.
+**Every installation gets a unique Gstore ID, issued by the server.** On
+first run Gstore asks for one, is given 16 random characters, and keeps it —
+it is the ID shown in the window title next to the version. The server
+stores that ID and the time it was issued, and nothing else: no address, no
+name, no machine, nothing about your files or accounts. It is sent once and
+never again, so it says how many people installed Gstore and nothing more —
+not whether you still use it, not how often, not what you keep in it.
 
-It is not optional. If you would rather not be counted, blocking
-`id.gstore.iampkb.dev` works completely and Gstore behaves exactly the same.
-The [privacy policy](PRIVACY.md) describes it in full, and the
+That is the only thing Gstore sends anywhere. There is no setting for it; if
+you would rather not be counted, blocking `id.gstore.iampkb.dev` works
+completely and Gstore behaves exactly the same. The
+[privacy policy](PRIVACY.md) describes it in full, and the
 [service is about 130 lines](server/install-counter/app.py) you can read.
 
 ```
