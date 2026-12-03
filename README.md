@@ -142,9 +142,10 @@ Stopping and starting again picks up where it left off rather than beginning
 over.
 
 **Share a file, or a whole folder, with one link.** Whoever you send it to
-needs no Gstore, no Google account and no sign-in — it comes straight from
-Google to them. A folder arrives with its subfolders intact, however deeply
-nested. Stop sharing and the link stops working.
+needs Gstore installed, but no Gstore account, no Google account and no
+sign-in — the files come straight from Google to them. A folder arrives with
+its subfolders intact, however deeply nested. Stop sharing and the link
+stops working.
 
 **Your Drive stays tidy.** Everything Gstore writes lives in a single `Gstore`
 folder on each account rather than loose in My Drive. **Tidy up my Drive** on
