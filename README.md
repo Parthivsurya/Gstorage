@@ -29,14 +29,15 @@ the link itself never reaches a server of ours.
 
 **Every installation gets a unique Gstore ID, issued by the server.** On
 first run Gstore asks for one, is given 16 random characters, and keeps it —
-it is the ID shown in the window title next to the version. The server
-stores that ID and the time it was issued, and nothing else: no address, no
-name, no machine, nothing about your files or accounts. It is sent once and
-never again, so it says how many people installed Gstore and nothing more —
-not whether you still use it, not how often, not what you keep in it.
+it is the ID shown in the window title next to the version. Nothing about
+you goes the other way: the request is empty. The server stores that ID and
+the time it was issued, and nothing else — no address, no name, no machine,
+nothing about your files or accounts.
 
-That is the only thing Gstore sends anywhere. There is no setting for it; if
-you would rather not be counted, blocking `id.gstore.iampkb.dev` works
+Gstore asks once and never contacts the service again, so the ID says how
+many people installed Gstore and nothing more: not whether you still use it,
+not how often, not what you keep in it. There is no setting for it; if you
+would rather not be counted, blocking `id.gstore.iampkb.dev` works
 completely and Gstore behaves exactly the same. The
 [privacy policy](PRIVACY.md) describes it in full, and the
 [service is about 130 lines](server/install-counter/app.py) you can read.
@@ -205,61 +206,6 @@ python -m pytest -q
 
 Long Drive operations each run on their own `QThread` worker so the UI never
 blocks; `src/gstore/ui/*_worker.py` is the pattern to copy when adding one.
-
-## Maintainers
-
-### Bundling the OAuth client
-
-The shipped client lives at `src/gstore/auth/client_config.json`. It is a
-Desktop (PKCE) client with no confidential secret to protect, but the file is
-**gitignored** so real credentials are never committed. Inject it at build time:
-
-```bash
-cp /path/to/client_secret.json src/gstore/auth/client_config.json
-```
-
-CI does this from the `GSTORE_CLIENT_CONFIG` repository secret. Without it the
-built app raises `ClientSecretsNotFound` and nobody can sign in.
-
-To point Gstore at a different project without touching the package:
-
-```bash
-export GSTORE_CLIENT_SECRETS=/path/to/client_secret.json
-# or drop it at the app-data path:
-cp /path/to/client_secret.json \
-   "$HOME/Library/Application Support/Gstore/client_secret.json"
-```
-
-Resolution order: `GSTORE_CLIENT_SECRETS` → app-data `client_secret.json` →
-bundled client.
-
-### Google Cloud project setup
-
-1. Create a project at <https://console.cloud.google.com> and enable the
-   **Google Drive API**.
-2. Configure the **OAuth consent screen** (External). Publish to **In
-   production** so refresh tokens don't expire and there is no test-user cap.
-3. Create an **OAuth client ID** of type **Desktop app** and download its JSON.
-
-### Releasing
-
-PyInstaller bundles the host's Python and Qt and cannot cross-compile, so every
-platform is built on its own runner. Push a version tag:
-
-```bash
-git tag v0.0.6 && git push origin v0.0.6
-```
-
-`.github/workflows/release.yml` then builds each platform, runs the tests, and
-publishes a GitHub Release with version-less asset names, so the
-`releases/latest/download/...` links above never break.
-
-### Publishing docs
-
-This branch is served by GitHub Pages from the repository root, so Jekyll turns
-**every tracked `.md` into a public page**. `_config.yml` carries an explicit
-`exclude:` list and only this README and `PRIVACY.md` are public. Any new
-Markdown file is public unless you add it there.
 
 ## Status
 

@@ -13,11 +13,12 @@ your machine and Google** and never passes through, nor is stored on, any server
 operated by the developer. The developer never receives your files, your account
 contents, or your credentials.
 
-Gstore sends one thing, once. The first time it runs it asks for an anonymous
-identifier — a Gstore ID — and keeps it. The service that issues it stores that
-identifier and the time it was issued, and nothing else: not your address, not
-your name, not anything about your files or accounts. Gstore never sends it
-again. See [Counting installations](#counting-installations).
+Gstore **gets** one thing, once: the first time it runs it asks for an
+anonymous identifier — a Gstore ID — and is given one. Nothing about you goes
+the other way; the request is empty. The service that issues the ID stores it
+and the time it was issued, and nothing else: not your address, not your name,
+not anything about your files or accounts. Gstore never contacts it again. See
+[Counting installations](#counting-installations).
 
 Nothing of yours is reachable by anyone else unless you choose to share a
 specific file by link — see [Sharing a file by link](#sharing-a-file-by-link).
@@ -158,10 +159,11 @@ saving it. Nothing about the download reaches the sender or us.
 
 ## What Gstore does NOT do
 
-- It runs no analytics and no tracking: nothing it sends is tied to you, your
-  files, your accounts, your machine, or your activity. The single thing it
-  sends is described under [Counting installations](#counting-installations),
-  and it is one request in the lifetime of an installation.
+- It runs no analytics and no tracking. Nothing it transmits is tied to you,
+  your files, your accounts, your machine, or your activity. The one request
+  it ever makes of a server of ours is described under
+  [Counting installations](#counting-installations), it carries nothing, and
+  it happens once in the lifetime of an installation.
 - It does not sell or transmit your data to anyone. Nothing of yours is made
   reachable by another person unless you share a specific file yourself, as
   described above.
