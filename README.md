@@ -23,15 +23,24 @@ four times slower.*
 
 It is a desktop app, and it is **local-only**. File bytes travel straight
 between your machine and Google's servers. There is no Gstore account and
-nothing to sign up for. The one thing Gstore sends anywhere is a single
-request on first run, asking for an anonymous identifier so I can tell how
-many people installed it — the identifier and a timestamp, no address and
-nothing about you, never sent again. It is not optional, and it is the
-identifier shown in the window title; the [privacy policy](PRIVACY.md) says
-what is stored, what cannot be learned from it, and how to block it.
-That holds for [sharing](#sharing-a-file-by-link) too: a shared file goes
-straight from Google to whoever holds the link, and the link itself never
-reaches a server of ours.
+nothing to sign up for. That holds for [sharing](#sharing-a-file-by-link)
+too: a shared file goes straight from Google to whoever holds the link, and
+the link itself never reaches a server of ours.
+
+**One exception, and it carries nothing of yours: a unique Gstore ID is
+created for every installation, by the server.** On first run Gstore asks
+for one, is given 16 random characters, and keeps it — it is the ID shown in
+the window title next to the version. That is the only thing Gstore ever
+sends anywhere, and it is sent once: the server stores the ID and the time
+it was issued, and nothing else. No address, no name, no machine, nothing
+about your files or accounts. It is how I can tell how many people installed
+Gstore, and it is all it can tell me — not whether you still use it, not how
+often, not what you keep in it.
+
+It is not optional. If you would rather not be counted, blocking
+`id.gstore.iampkb.dev` works completely and Gstore behaves exactly the same.
+The [privacy policy](PRIVACY.md) describes it in full, and the
+[service is about 130 lines](server/install-counter/app.py) you can read.
 
 ```
 ┌───────────────────── your machine ─────────────────────┐
