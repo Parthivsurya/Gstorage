@@ -198,19 +198,17 @@ jobs:
             --repo "${GITHUB_REPOSITORY}" \
             --title "Gstore ${GITHUB_REF_NAME}" \
             --notes-file - <<'NOTES'
-          ## What's new in 0.2.1
+          ## Gstore 1.0.0
 
-          **The interface stops looking unfinished, particularly on Windows.**
+          **The first release meant for people who did not build it.**
 
-          **One of the view buttons was an empty box on Windows.** The Grid / List / Gallery switch used three text characters, and the one chosen for Gallery lives in a part of Unicode that Windows' interface font does not cover, so it rendered as a blank rectangle. The icons are drawn now rather than typed, so they look the same everywhere and cannot depend on a font again.
+          Most of us have several Google accounts with 15 GB sitting unused in each. Gstore links the accounts you already own and shows their free space as a single drive on your desktop. Files move straight between your machine and Google. A file too big for any one account is split across several and comes back whole. You can share a file, or an entire folder, with one link that needs no account at all.
 
-          **Long filenames were cut off mid-letter.** In Grid and Gallery the whole name was printed under the icon and ran out of room, so *"Computer Networking A Top-Down Approach, 8th Edition"* stopped dead and two files with the same opening words looked identical. Names are shortened from the middle now, the way a desktop file manager does it, so the end and the extension survive — and the full name is in the tooltip.
+          **Why 1.0 now.** Nothing here is new — folder upload and download, folder sharing, chunked transfers, a Windows installer, signed self-updating, automatic index backups and a repair pass all arrived over the last six weeks. 1.0.0 marks the point where Gstore is being shown to people rather than tested by the person who wrote it.
 
-          **The tile was too short for the label it allowed.** Its height was a fixed number, leaving room for one line and the top half of a second. It is measured from the text size now, so it is right on each platform rather than on the one it was written on.
+          **Honest about what it is not.** Not code-signed, so macOS and Windows both warn on first open — see below. A shared download cannot be resumed yet: if the connection drops, that file starts again. And the index is the only record of which account each file lives on, so leave the automatic backups on.
 
-          **A little more room.** The row of buttons along the bottom has space between them; Windows draws controls smaller than macOS at the same size, so on a laptop that row read as crowded.
-
-          **Why 0.2.** The 0.1 series ended up carrying a lot: folder sharing, automatic index backups, a Windows installer, signed self-updating, and — in 0.1.15 — the first and only thing Gstore sends anywhere, a single request on first run so the author can tell how many people installed it. The [privacy policy](https://gstore.iampkb.dev/PRIVACY) describes exactly what is stored, and the identifier it was given is shown in the window title.
+          **One thing it sends.** On first run Gstore asks for a unique Gstore ID — 16 random characters — so the author can tell how many people installed it. It is shown in the window title, sent once and never again, and the server stores only the ID and the time: no address, no name, nothing about your files. Not optional; blocking `id.gstore.iampkb.dev` works completely and changes nothing else. The [privacy policy](https://gstore.iampkb.dev/PRIVACY) describes it exactly, and the [service is 130 lines of public source](https://github.com/Parthivsurya/Gstorage/blob/main/server/install-counter/app.py).
 
           ## Downloads
 

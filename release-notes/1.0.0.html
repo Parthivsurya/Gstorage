@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gstore 1.0.0 Release Notes</title>
+<meta name="description" content="Release notes for Gstore 1.0.0 — the first release meant for people who did not build it.">
+<style>
+  :root {
+    --bg: #ffffff; --fg: #1b1f24; --muted: #5b6672; --rule: #e3e7eb;
+    --accent: #2d4f7c; --code-bg: #f4f6f8;
+    --warn-bg: #fff8e6; --warn-rule: #e0c069; --measure: 46rem;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg:#15181c; --fg:#e6e9ec; --muted:#9aa5b1; --rule:#2b3139;
+      --accent:#8fb6e8; --code-bg:#1e232a; --warn-bg:#2a2418; --warn-rule:#6d5a2a;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg:#15181c; --fg:#e6e9ec; --muted:#9aa5b1; --rule:#2b3139;
+    --accent:#8fb6e8; --code-bg:#1e232a; --warn-bg:#2a2418; --warn-rule:#6d5a2a;
+  }
+  body { background:var(--bg); color:var(--fg); margin:0;
+         padding-block:3rem; padding-inline:1rem;
+         font:16px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+              "Helvetica Neue", Arial, sans-serif; -webkit-font-smoothing:antialiased; }
+  main { max-width:var(--measure); margin:0 auto; }
+  h1 { font-size:2.1rem; line-height:1.2; margin:0 0 .3rem; letter-spacing:-.02em; }
+  h2 { font-size:1.35rem; margin:2.5rem 0 .75rem; padding-top:1.5rem;
+       border-top:1px solid var(--rule); letter-spacing:-.01em; }
+  a { color:var(--accent); }
+  .sub { color:var(--muted); margin:0 0 2rem; }
+  .lede { font-size:1.1rem; }
+  code, pre { font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+              font-size:.875em; }
+  code { background:var(--code-bg); padding:.12em .35em; border-radius:3px; }
+  pre { background:var(--code-bg); padding:.9rem 1rem; border-radius:6px;
+        overflow-x:auto; line-height:1.5; }
+  pre code { background:none; padding:0; }
+  .note { background:var(--warn-bg); border-left:3px solid var(--warn-rule);
+          padding:.85rem 1rem; border-radius:0 5px 5px 0; margin:1.25rem 0; }
+  .note p:first-child { margin-top:0; } .note p:last-child { margin-bottom:0; }
+  .masthead { display:flex; align-items:center; gap:.9rem; margin-bottom:.3rem; }
+  .masthead img { width:56px; height:56px; border-radius:12px; flex:none; }
+  .masthead h1 { margin:0; }
+  @media (max-width:28rem) { .masthead img { width:44px; height:44px; } }
+  footer { margin-top:3.5rem; padding-top:1.5rem; border-top:1px solid var(--rule);
+           color:var(--muted); font-size:.9rem; }
+</style>
+</head>
+<body>
+<main>
+</head>
+<body>
+<main>
+
+<div class="masthead">
+  <img src="../assets/gstore_logo_120.png" alt="" width="120" height="120">
+  <h1>Gstore 1.0.0</h1>
+</div>
+<p class="sub">3 December 2026 &middot; previous release <code>0.2.1</code></p>
+
+<p class="lede">
+  The first release meant for people who did not build it.
+</p>
+
+<h2>What Gstore is</h2>
+
+<p>
+  Most of us have several Google accounts and 15 GB sitting unused in each
+  one. Gstore links the accounts you already own and shows their free space
+  as a single drive on your desktop. Files move straight between your
+  machine and Google. A file too big for any one account is split across
+  several and comes back whole. You can share a file, or an entire folder,
+  with one link that needs no account at all.
+</p>
+
+<h2>Why 1.0 now</h2>
+
+<p>
+  Nothing in this release is new. Everything that makes Gstore worth using
+  arrived over the last six weeks &mdash; folder upload and download, folder
+  sharing, chunked transfers across accounts, a Windows installer, signed
+  updates the app installs itself, automatic backups of the index, and a
+  repair pass that reconciles against Drive.
+</p>
+
+<p>
+  1.0.0 marks the point where it is being shown to people rather than
+  tested by the person who wrote it. The version number is a statement about
+  that, not about the code.
+</p>
+
+<div class="note">
+  <p>
+    <strong>Honest about what it is not.</strong> Gstore is not code-signed,
+    so macOS and Windows will both warn the first time you open it &mdash;
+    the <a href="https://gstore.iampkb.dev/#download">download page</a>
+    explains how to get past that. A shared download cannot be resumed yet:
+    if the connection drops, that file starts again. And the index is the
+    only record of which account each file lives on, so keep the automatic
+    backups switched on.
+  </p>
+</div>
+
+<h2>One thing it sends</h2>
+
+<p>
+  On first run Gstore asks for a unique Gstore ID &mdash; 16 random
+  characters &mdash; so the author can tell how many people installed it.
+  That ID is shown in the window title, it is sent once and never again, and
+  the server stores nothing but the ID and the time. No address, no name, no
+  machine, nothing about your files. It is not optional; blocking
+  <code>id.gstore.iampkb.dev</code> works completely and changes nothing
+  else. The
+  <a href="https://gstore.iampkb.dev/PRIVACY#counting-installations">privacy
+  policy</a> describes it exactly and the service is a hundred and thirty
+  lines of public source.
+</p>
+
+<h2>Upgrading</h2>
+
+<p>
+  Press <strong>Download</strong> on the update notice. Your index, your
+  linked accounts and your files are untouched.
+</p>
+
+<footer>
+  <p>
+    <a href="https://github.com/Parthivsurya/Gstorage/releases/tag/v1.0.0">Release on GitHub</a>
+    &middot; <a href="https://github.com/Parthivsurya/Gstorage/compare/v0.2.1...v1.0.0">Full diff from 0.2.1</a>
+    &middot; <a href="./">All release notes</a>
+    &middot; <a href="../">Gstore</a>
+  </p>
+</footer>
+
+</main>
+</body>
+</html>

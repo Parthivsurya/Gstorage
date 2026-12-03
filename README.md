@@ -15,11 +15,11 @@ which account each upload should land on, and keeps track of where everything
 went.
 
 <img src="assets/screenshots/downloading.png" width="880"
-     alt="Gstore downloading a 20 GB file that was split into 409 chunks across two Google accounts, showing 130 of 409 chunks done, 32%, 6.3 GB of 20.0 GB, 16.6 MB/s and 14 minutes remaining.">
+     alt="Gstore downloading a large video that was split into 409 pieces across two Google accounts, showing chunk 130 of 409 done, 32%, 6.0 GB of 18.6 GB, 16.6 MB/s and 14 minutes remaining.">
 
-*A 20 GB file — too big for either account on its own — split into 409 chunks
-and coming back. Several chunks are fetched at once; one at a time was roughly
-four times slower.*
+*A file too big for either account on its own — split into 409 pieces and
+coming back as one. Several pieces are fetched at once; one at a time was
+roughly four times slower.*
 
 It is a desktop app, and it is **local-only**. File bytes travel straight
 between your machine and Google's servers. There is no Gstore account and
@@ -112,10 +112,11 @@ ships its own OAuth client, so there is no console setup and no JSON to
 download.
 
 <img src="assets/screenshots/storage.png" width="880"
-     alt="Gstore's Storage tab: a combined total reading 10.0 GB free, 20.0 GB used of 30.0 GB across two synced accounts, with a usage bar for each.">
+     alt="Gstore's Storage tab: a combined total reading 5.1 GB free, 22.8 GB used of 27.9 GB across two synced accounts, with a usage bar for each.">
 
-*Two 15 GB accounts reading as one 30 GB pool, holding the 20 GB file between
-them. Account names are masked in this screenshot, not in the app.*
+*Two 15 GB accounts reading as one pool, holding the split file between
+them. The accounts and filenames in these screenshots are invented — the
+interface is the real one.*
 
 If an account's access is later revoked or expires, Gstore marks that row
 "needs re-link" and keeps its files listed rather than hiding them. Clicking
@@ -263,7 +264,7 @@ Markdown file is public unless you add it there.
 
 ## Status
 
-Current version **0.2.1**, for macOS, Windows and Linux. A 20 GB file has been
+Current version **1.0.0**, for macOS, Windows and Linux. A 20 GB file has been
 through it end to end — up through four interruptions, back through another,
 byte-for-byte identical — and a 282-file folder has made the same round trip.
 
