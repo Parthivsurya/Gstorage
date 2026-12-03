@@ -374,12 +374,33 @@ code {
    The clip is 9:16, so it is capped by width and left to take its own height
    from aspect-ratio; a max-height as well would letterbox it inside its own
    box. preload="none" keeps 5 MB off every page load — the poster is 34 KB.
+
+   The heading and the two columns share one centred 1000px block. At the
+   full 1140px wrap the steps sat hard left and the video hard right with a
+   canyon down the middle, reading as two unrelated things.
    -------------------------------------------------------------------------- */
+
+.how__head,
+.how__in {
+  max-width: 1000px;
+  margin-inline: auto;
+}
 
 .how__in {
   display: grid;
   gap: clamp(30px, 4vw, 52px);
   justify-items: center;
+  margin-top: 34px;
+  padding-top: 26px;
+  border-top: 1px solid var(--line);
+}
+
+/* the rule now spans the whole block, under the heading, so the steps do
+   not carry their own and can be centred against the video freely. */
+.how__in .steps {
+  margin: 0;
+  padding: 0;
+  border-top: 0;
 }
 
 .how__fig {
@@ -409,18 +430,16 @@ code {
 @media (min-width: 840px) {
   .how__in {
     grid-template-columns: minmax(0, 1fr) clamp(320px, 31vw, 420px);
-    gap: clamp(36px, 4vw, 60px);
-    align-items: start;
+    gap: clamp(36px, 4vw, 56px);
+    align-items: center;
     justify-items: start;
   }
   .how__fig { max-width: none; }
   /* beside a 9:16 video the three steps read better stacked: one column
      fills the same height instead of leaving a gap under a 3-across row. */
   .how__in .steps {
-    margin-top: 0;
     grid-template-columns: minmax(0, 1fr);
-    gap: 26px;
-    max-width: 46ch;
+    gap: clamp(30px, 3.4vw, 50px);
   }
 }
 
