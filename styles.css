@@ -370,6 +370,37 @@ code {
 
 /* -------------------------------------------------------- how it works ---- */
 
+/* --------------------------------------------------------- product film ----
+   16:9, 69s, the one that shows the actual app. Sits straight after the
+   hero because that is where someone deciding what this is will look.
+   preload="none" so the 4.6 MB is only fetched on play.
+   -------------------------------------------------------------------------- */
+
+.film { padding-block: 0 clamp(40px, 4.5vw, 64px); }
+
+.film__fig {
+  margin: 0 auto;
+  max-width: 880px;
+}
+
+.film__video {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  background: var(--ink);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-panel);
+}
+
+.film__cap {
+  margin-top: 10px;
+  text-align: center;
+  color: var(--ink-3);
+  font-size: 0.8125rem;
+}
+
 /* ------------------------------------------------------ explainer video ----
    The clip is 9:16, so it is capped by width and left to take its own height
    from aspect-ratio; a max-height as well would letterbox it inside its own
