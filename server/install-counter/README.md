@@ -11,6 +11,10 @@ A new installation asks for an identifier once, gets one, and is never heard
 from again. The row count is the installation count. There is no second
 table, no address, no platform, no version, and nothing to join to.
 
+`created_at` is written in **UTC**, so a row means the same thing wherever
+the box happens to live. `gstore-count` converts to **IST** when it prints,
+which is the only place the timezone matters.
+
 The code is public so the claim in [PRIVACY.md](../../PRIVACY.md) can be
 checked rather than taken on trust, and the running total is public at
 `/v1/count` so anyone can see the same number the author does.
