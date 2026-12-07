@@ -407,11 +407,17 @@ class FileBrowser(QWidget):
             # Size and weight go through QFont, not QSS. The macOS style drew
             # push buttons with its own smaller control font and largely
             # ignored the stylesheet's font-weight, so under Fusion -- which
-            # honours both -- the crumb came out noticeably bigger and heavier
-            # than the reference. These put it back.
+            # honours both -- the crumb came out bigger and heavier than the
+            # reference. These put it back.
+            #
+            # Bold rather than DemiBold because Segoe UI ships Semibold as a
+            # separate family: asking for 500 or 600 on "Segoe UI" makes Qt
+            # synthesise the weight by thickening strokes, which at this size
+            # closed the counters of 'o' and 'e' into blobs on Windows.
+            # Normal and Bold are real faces on both platforms.
             font = button.font()
             font.setPixelSize(theme.CRUMB_PX)
-            font.setWeight(QFont.Weight.DemiBold)
+            font.setWeight(QFont.Weight.Bold)
             button.setFont(font)
         self.breadcrumb.addWidget(button)
 
