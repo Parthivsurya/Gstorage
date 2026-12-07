@@ -198,15 +198,17 @@ jobs:
             --repo "${GITHUB_REPOSITORY}" \
             --title "Gstore ${GITHUB_REF_NAME}" \
             --notes-file - <<'NOTES'
-          ## Gstore 1.0.0
+          ## Gstore 1.2.0
 
-          **The first release meant for people who did not build it.**
+          **One interface on every platform, and a guided tour the first time you open it.**
 
-          Most of us have several Google accounts with 15 GB sitting unused in each. Gstore links the accounts you already own and shows their free space as a single drive on your desktop. Files move straight between your machine and Google. A file too big for any one account is split across several and comes back whole. You can share a file, or an entire folder, with one link that needs no account at all.
+          Gstore set no widget style, so it rendered with whichever one the operating system provided. The same code produced a centred tab strip and compact rows on macOS, and a left-aligned tab strip with rows more than twice as tall on Windows — tall enough that the file list ran past the bottom of the window and showed five files and a scrollbar where macOS showed eight and neither. Every platform now draws the same interface from one set of rules, with colours still taken from your system palette, so your accent colour and your light or dark setting are unchanged.
 
-          **What is in it.** Folder upload and download, folder sharing, transfers split across accounts, a Windows installer, signed self-updating, automatic index backups and a repair pass that reconciles against Drive. All of it arrived over the last six weeks; 1.0.0 is where it stops being a thing in progress.
+          **A disabled button looked enabled.** Pinning the style exposed a real fault rather than causing one: macOS greys disabled text inside the style itself, so the palette Gstore was handed marked it as plain black. **Remove selected** with nothing selected, **Download** with nothing chosen — both looked live. Fixed on the palette, so every control gets it.
 
-          **Honest about what it is not.** Not code-signed, so macOS and Windows both warn on first open — see below. A shared download cannot be resumed yet: if the connection drops, that file starts again. And the index is the only record of which account each file lives on, so leave the automatic backups on.
+          **A guided tour on a first launch.** Seven steps point at the controls that matter, in the order a new person needs them, each one highlighting the real button rather than a picture of it. Skip ends it and it does not return; **?** in the bottom corner starts it again.
+
+          **Still honest about what it is not.** Not code-signed, so macOS and Windows both warn on first open — see below. A shared download cannot be resumed yet. The index remains the only record of which account each file lives on, so leave the automatic backups on.
 
           **One thing it sends.** On first run Gstore asks for a unique Gstore ID — 16 random characters — so the author can tell how many people installed it. It is shown in the window title, sent once and never again, and the server stores only the ID and the time: no address, no name, nothing about your files. Not optional; blocking `id.gstore.iampkb.dev` works completely and changes nothing else. The [privacy policy](https://gstore.iampkb.dev/PRIVACY) describes it exactly, and the [service is 130 lines of public source](https://github.com/Parthivsurya/Gstorage/blob/main/server/install-counter/app.py).
 

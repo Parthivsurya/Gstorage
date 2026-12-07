@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gstore 1.2.0 Release Notes</title>
+<meta name="description" content="Release notes for Gstore 1.2.0 — one interface on every platform, and a guided tour on a first launch.">
+<style>
+  :root {
+    --bg: #ffffff; --fg: #1b1f24; --muted: #5b6672; --rule: #e3e7eb;
+    --accent: #2d4f7c; --code-bg: #f4f6f8;
+    --warn-bg: #fff8e6; --warn-rule: #e0c069; --measure: 46rem;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg:#15181c; --fg:#e6e9ec; --muted:#9aa5b1; --rule:#2b3139;
+      --accent:#8fb6e8; --code-bg:#1e232a; --warn-bg:#2a2418; --warn-rule:#6d5a2a;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg:#15181c; --fg:#e6e9ec; --muted:#9aa5b1; --rule:#2b3139;
+    --accent:#8fb6e8; --code-bg:#1e232a; --warn-bg:#2a2418; --warn-rule:#6d5a2a;
+  }
+  body { background:var(--bg); color:var(--fg); margin:0;
+         padding-block:3rem; padding-inline:1rem;
+         font:16px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+              "Helvetica Neue", Arial, sans-serif; -webkit-font-smoothing:antialiased; }
+  main { max-width:var(--measure); margin:0 auto; }
+  h1 { font-size:2.1rem; line-height:1.2; margin:0 0 .3rem; letter-spacing:-.02em; }
+  h2 { font-size:1.35rem; margin:2.5rem 0 .75rem; padding-top:1.5rem;
+       border-top:1px solid var(--rule); letter-spacing:-.01em; }
+  a { color:var(--accent); }
+  .sub { color:var(--muted); margin:0 0 2rem; }
+  .lede { font-size:1.1rem; }
+  code, pre { font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+              font-size:.875em; }
+  code { background:var(--code-bg); padding:.12em .35em; border-radius:3px; }
+  pre { background:var(--code-bg); padding:.9rem 1rem; border-radius:6px;
+        overflow-x:auto; line-height:1.5; }
+  pre code { background:none; padding:0; }
+  .note { background:var(--warn-bg); border-left:3px solid var(--warn-rule);
+          padding:.85rem 1rem; border-radius:0 5px 5px 0; margin:1.25rem 0; }
+  .note p:first-child { margin-top:0; } .note p:last-child { margin-bottom:0; }
+  .masthead { display:flex; align-items:center; gap:.9rem; margin-bottom:.3rem; }
+  .masthead img { width:56px; height:56px; border-radius:12px; flex:none; }
+  .masthead h1 { margin:0; }
+  @media (max-width:28rem) { .masthead img { width:44px; height:44px; } }
+  footer { margin-top:3.5rem; padding-top:1.5rem; border-top:1px solid var(--rule);
+           color:var(--muted); font-size:.9rem; }
+</style>
+</head>
+<body>
+<main>
+</head>
+<body>
+<main>
+
+<div class="masthead">
+  <img src="../assets/gstore_logo_120.png" alt="" width="120" height="120">
+  <h1>Gstore 1.2.0</h1>
+</div>
+<p class="sub">7 December 2026 &middot; previous release <code>1.0.0</code></p>
+
+<p class="lede">
+  One interface on every platform, and a guided tour the first time you
+  open it.
+</p>
+
+<h2>Gstore looked like two different applications</h2>
+
+<p>
+  It set no widget style, so it rendered with whichever one the operating
+  system provided. The same code produced a window with a centred tab strip
+  and compact rows on macOS, and one with a left-aligned tab strip and rows
+  more than twice as tall on Windows &mdash; tall enough that the file list
+  ran past the bottom of the window and showed five files and a scrollbar
+  where macOS showed eight and neither.
+</p>
+
+<p>
+  Every platform now draws the same interface, from one set of rules: the
+  same row height, the same centred tabs, the same buttons, search field and
+  segmented view switch. Colours come from the system palette, so they still
+  follow your accent colour and your light or dark setting.
+</p>
+
+<h2>A disabled button looked enabled</h2>
+
+<p>
+  Pinning the style exposed a real fault rather than causing one. macOS greys
+  out disabled text inside the style itself, so the palette Gstore was handed
+  marked disabled text as plain black. <strong>Remove selected</strong> with
+  no account selected, <strong>Download</strong> with nothing chosen: both
+  looked perfectly live. They are greyed now, everywhere, and the fix is on
+  the palette so every control gets it.
+</p>
+
+<h2>A guided tour on a first launch</h2>
+
+<p>
+  Gstore asks for access to your Google Drive and then shows two tabs of
+  buttons without saying which to press first. The first time you open it,
+  seven steps now point at the ones that matter, in the order you need them:
+  link an account, see the pooled total, put something in, find it again,
+  send one out, take one in, and repair it if it ever drifts.
+</p>
+
+<p>
+  Each step dims the window and highlights the actual control it is
+  describing. <strong>Skip</strong> ends it at any point, and it does not
+  come back by itself afterwards. <strong>?</strong> in the bottom corner
+  starts it again whenever you want it.
+</p>
+
+<h2>Upgrading</h2>
+
+<p>
+  Press <strong>Download</strong> on the update notice. Your index, your
+  linked accounts and your files are untouched.
+</p>
+
+<footer>
+  <p>
+    <a href="https://github.com/Parthivsurya/Gstorage/releases/tag/v1.2.0">Release on GitHub</a>
+    &middot; <a href="https://github.com/Parthivsurya/Gstorage/compare/v1.0.0...v1.2.0">Full diff from 1.0.0</a>
+    &middot; <a href="./">All release notes</a>
+    &middot; <a href="../">Gstore</a>
+  </p>
+</footer>
+
+</main>
+</body>
+</html>
