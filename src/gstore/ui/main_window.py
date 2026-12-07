@@ -69,6 +69,7 @@ class MainWindow(QMainWindow):
         # the name is unfamiliar, so what it is and who wrote it should be one
         # click away from the window itself, not only on a website.
         self.about_button = QPushButton("?")
+        self.about_button.setObjectName("aboutButton")  # the stylesheet
         self.about_button.setFixedSize(28, 28)
         self.about_button.setToolTip("About Gstore")
         self.about_button.clicked.connect(self._on_about)

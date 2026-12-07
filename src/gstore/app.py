@@ -14,6 +14,7 @@ from gstore.config import APP_NAME
 from gstore.db import Database
 from gstore.ui.branding import app_icon, claim_taskbar_identity
 from gstore.ui.main_window import MainWindow
+from gstore.ui import theme
 
 
 def main() -> int:
@@ -25,6 +26,9 @@ def main() -> int:
 
     app = QApplication(sys.argv)
     app.setApplicationName(APP_NAME)
+    # Before any window exists: this pins the style, so widgets are polished
+    # once, with the right metrics, rather than restyled after they are built.
+    theme.apply(app)
     # The title bar, the taskbar and alt-tab all read this, and none of them
     # look at the icon compiled into the executable.
     claim_taskbar_identity()

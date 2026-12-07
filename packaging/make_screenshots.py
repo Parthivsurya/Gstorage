@@ -64,6 +64,7 @@ from PySide6.QtWidgets import QApplication, QTabWidget  # noqa: E402
 from gstore.db import Database  # noqa: E402
 from gstore.index import IndexStore  # noqa: E402
 from gstore.ui.main_window import MainWindow  # noqa: E402
+from gstore.ui import theme  # noqa: E402
 
 ACCOUNTS = [
     ("demo.one@example.com", 15 * GB, int(13.4 * GB)),
@@ -133,6 +134,7 @@ def main() -> None:
     seed(db)
 
     app = QApplication(sys.argv[:1])
+    theme.apply(app)  # the same appearance the real entry point applies
     window = MainWindow(db)
     window.show()
     # The central widget is a container holding the update banner, the tabs

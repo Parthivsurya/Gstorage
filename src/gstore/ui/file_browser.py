@@ -40,6 +40,7 @@ from gstore.local_tree import SKIPPED_DEPENDENCY, scan_folder
 from gstore.index import FileEntry, IndexStore
 from gstore.index.shares import FolderShares, Shares
 from gstore.share.manifest import FolderManifest
+from gstore.ui import theme
 from gstore.ui.delete_worker import DeleteWorker
 from gstore.ui.download_worker import DownloadWorker
 from gstore.ui.drive_download_worker import DriveDownloadWorker
@@ -264,13 +265,21 @@ class FileBrowser(QWidget):
             (_VIEW_LIST, list_icon(colour), "List — one detailed row per file"),
             (_VIEW_GALLERY, gallery_icon(colour), "Gallery — large Drive previews"),
         ]
-        for mode, icon, tip in specs:
+        for position, (mode, icon, tip) in enumerate(specs):
             button = QPushButton()
             button.setIcon(icon)
             button.setIconSize(icon_size())
             button.setCheckable(True)
             button.setToolTip(tip)
             button.setFixedWidth(40)
+            # Which end of the segmented control this is, so the stylesheet
+            # can round the outer corners and drop the inner borders.
+            button.setProperty(
+                theme.SEGMENT,
+                "first" if position == 0
+                else "last" if position == len(specs) - 1
+                else "middle",
+            )
             button.setChecked(mode == self._view_mode)
             button.clicked.connect(lambda _=False, m=mode: self._set_view_mode(m))
             self._view_group.addButton(button)
@@ -284,6 +293,18 @@ class FileBrowser(QWidget):
         self._apply_view_mode()
         self.refresh()
 
+    def _tag_row_mode(self, mode: str) -> None:
+        """Tell the stylesheet which view this is.
+
+        The pinned row height belongs to ListMode only -- Grid and Gallery
+        measure their tiles from the font. A dynamic property is how QSS
+        asks that question, and Qt only re-reads it on a repolish.
+        """
+        self.entries.setProperty(theme.ROW_MODE, mode)
+        style = self.entries.style()
+        style.unpolish(self.entries)
+        style.polish(self.entries)
+
     def _apply_view_mode(self) -> None:
         if self._view_mode == _VIEW_LIST:
             self.entries.setViewMode(QListView.ViewMode.ListMode)
@@ -291,6 +312,7 @@ class FileBrowser(QWidget):
             self.entries.setGridSize(QSize())  # reset → natural row height
             self.entries.setWordWrap(False)
             self.entries.setSpacing(0)
+            self._tag_row_mode("list")
             return
         icon_px, cell = _GRID_SIZES[self._view_mode]
         # Height is computed, not declared. It was a constant, and the label
@@ -308,6 +330,7 @@ class FileBrowser(QWidget):
         self.entries.setMovement(QListView.Movement.Static)
         self.entries.setWordWrap(True)
         self.entries.setSpacing(6)
+        self._tag_row_mode("icon")
 
     @property
     def _icon_view(self) -> bool:
