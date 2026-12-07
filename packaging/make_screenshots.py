@@ -1,8 +1,12 @@
 """Render the README screenshots.
 
-    .venv/bin/python packaging/make_screenshots.py
+    .venv/bin/python packaging/make_screenshots.py [OUT_DIR]
 
-Writes assets/screenshots/{files-list,storage}.png.
+Writes {files-list,storage}.png into OUT_DIR, which defaults to
+assets/screenshots/. Pass a directory to compare platforms without
+overwriting the published README images:
+
+    python packaging/make_screenshots.py build/ui-shots
 
 The UI is driven against a throwaway SQLite index seeded with obviously-fake
 ``@example.com`` accounts, so no real address, token or file ever reaches a
@@ -27,7 +31,9 @@ if os.environ.get("GSTORE_SHOT_OFFSCREEN"):
     os.environ["QT_SCALE_FACTOR"] = "2"  # match a retina grab's pixel size
 
 ROOT = Path(__file__).resolve().parent.parent
-OUT = ROOT / "assets" / "screenshots"
+# argv[1] lets a comparison run write somewhere harmless; the default is the
+# published location, so an argument-free run still refreshes the README shots.
+OUT = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ROOT / "assets" / "screenshots"
 
 GB = 1024**3
 MB = 1024 * 1024
@@ -42,8 +48,18 @@ from gstore.ui import storage_panel as sp_mod  # noqa: E402
 # seeded snapshots are what gets drawn.
 sp_mod.StoragePanel._start_quota_refresh = lambda self: None
 
+from gstore.ui import main_window as mw_mod  # noqa: E402
+
+# MainWindow asks GitHub for a newer version and asks the counter for a Gstore
+# ID the moment it opens. Taking a screenshot must do neither: the ID request
+# would register this run as a real installation and inflate the public count,
+# and both are threads this script would then have to shut down. They are
+# stubbed rather than disabled by env var so the window is otherwise untouched.
+mw_mod.MainWindow._start_update_check = lambda self: None
+mw_mod.MainWindow._start_install_count = lambda self: None
+
 from PIL import Image  # noqa: E402
-from PySide6.QtWidgets import QApplication  # noqa: E402
+from PySide6.QtWidgets import QApplication, QTabWidget  # noqa: E402
 
 from gstore.db import Database  # noqa: E402
 from gstore.index import IndexStore  # noqa: E402
@@ -119,7 +135,13 @@ def main() -> None:
     app = QApplication(sys.argv[:1])
     window = MainWindow(db)
     window.show()
-    tabs = window.centralWidget()
+    # The central widget is a container holding the update banner, the tabs
+    # and the footer -- it stopped being the QTabWidget itself when those
+    # were added, which left this script raising AttributeError on every
+    # platform. Find the tabs rather than assuming where they sit.
+    tabs = window.centralWidget().findChild(QTabWidget)
+    if tabs is None:
+        raise SystemExit("no QTabWidget in the window; the layout changed again")
 
     def shoot(name: str, tab: int) -> None:
         tabs.setCurrentIndex(tab)
@@ -130,13 +152,21 @@ def main() -> None:
         if not window.grab().save(str(path), "PNG"):
             raise SystemExit(f"failed to save {path}")
         trim_bottom(Image.open(path)).save(path, optimize=True)
-        print(f"wrote {path.relative_to(ROOT)}")
+        try:
+            shown = path.relative_to(ROOT)
+        except ValueError:  # an out-of-tree OUT_DIR, which is the point of it
+            shown = path
+        print(f"wrote {shown}")
 
     window.file_browser.refresh()
     shoot("files-list.png", 0)
     window.storage_panel.reload()
     shoot("storage.png", 1)
 
+    # Go out through the window's own shutdown, which is the path that stops
+    # every worker it owns. Tearing the tree down around a live QThread is the
+    # qFatal that has aborted this app before.
+    window.close()
     db.close()
     print("Now run: oxipng -o max --strip safe -a assets/screenshots/*.png")
 
