@@ -14,7 +14,7 @@ from collections import deque
 from pathlib import Path
 
 from PySide6.QtCore import QSize, Qt, Signal
-from PySide6.QtGui import QFont, QFontMetrics, QIcon, QPixmap
+from PySide6.QtGui import QFontMetrics, QIcon, QPixmap
 from PySide6.QtWidgets import (
     QButtonGroup,
     QDialog,
@@ -404,20 +404,18 @@ class FileBrowser(QWidget):
         is_current = folder_id == self.current_parent_id
         button.setProperty(theme.CRUMB, "current" if is_current else "link")
         if is_current:
-            # Size and weight go through QFont, not QSS. The macOS style drew
-            # push buttons with its own smaller control font and largely
-            # ignored the stylesheet's font-weight, so under Fusion -- which
-            # honours both -- the crumb came out bigger and heavier than the
-            # reference. These put it back.
+            # Only the size is set here. The macOS style drew push buttons
+            # with its own smaller control font, so at the app font size the
+            # crumb came out bigger than the reference; 12px puts the glyph
+            # span back to the reference's 19 rows.
             #
-            # Bold rather than DemiBold because Segoe UI ships Semibold as a
-            # separate family: asking for 500 or 600 on "Segoe UI" makes Qt
-            # synthesise the weight by thickening strokes, which at this size
-            # closed the counters of 'o' and 'e' into blobs on Windows.
-            # Normal and Bold are real faces on both platforms.
+            # No bold. Segoe UI ships Semibold as a separate family, so 500
+            # and 600 synthesise a weight by thickening strokes, and at 12px
+            # that filled the counters of 'o' and 'e' into blobs on Windows.
+            # Real Bold was heavier still. The current folder is told apart
+            # from its ancestors by colour instead -- see theme.CRUMB.
             font = button.font()
             font.setPixelSize(theme.CRUMB_PX)
-            font.setWeight(QFont.Weight.Bold)
             button.setFont(font)
         self.breadcrumb.addWidget(button)
 
