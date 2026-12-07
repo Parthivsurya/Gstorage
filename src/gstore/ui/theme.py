@@ -50,11 +50,6 @@ ROW_PX = 17
 #: the font — alone.
 ROW_MODE = "rowMode"
 
-#: The breadcrumb's own text size. One pixel under the app font, because the
-#: macOS style drew buttons with a smaller control font and that is what the
-#: reference screenshots show.
-CRUMB_PX = 12
-
 #: Set on each breadcrumb link: "current" for the folder being shown,
 #: "link" for an ancestor you can click back to. Replaces a per-widget
 #: stylesheet that carried a hardcoded light-mode blue.

@@ -402,21 +402,13 @@ class FileBrowser(QWidget):
         button.setCursor(Qt.CursorShape.PointingHandCursor)
         button.clicked.connect(lambda _=False, fid=folder_id: self.navigate_to(fid))
         is_current = folder_id == self.current_parent_id
+        # Current folder against its ancestors is a colour difference, not
+        # a size or weight one. Both were tried: at 12px -- the size the
+        # macOS style used for buttons -- Segoe UI cannot hold the
+        # counters of "o" and "e" open at any weight, so the word came
+        # out with a bar through it on Windows. At the app font size it
+        # renders cleanly, so the crumb simply inherits it.
         button.setProperty(theme.CRUMB, "current" if is_current else "link")
-        if is_current:
-            # Only the size is set here. The macOS style drew push buttons
-            # with its own smaller control font, so at the app font size the
-            # crumb came out bigger than the reference; 12px puts the glyph
-            # span back to the reference's 19 rows.
-            #
-            # No bold. Segoe UI ships Semibold as a separate family, so 500
-            # and 600 synthesise a weight by thickening strokes, and at 12px
-            # that filled the counters of 'o' and 'e' into blobs on Windows.
-            # Real Bold was heavier still. The current folder is told apart
-            # from its ancestors by colour instead -- see theme.CRUMB.
-            font = button.font()
-            font.setPixelSize(theme.CRUMB_PX)
-            button.setFont(font)
         self.breadcrumb.addWidget(button)
 
     def _render_entries(self) -> None:
