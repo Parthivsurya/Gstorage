@@ -50,6 +50,16 @@ ROW_PX = 17
 #: the font — alone.
 ROW_MODE = "rowMode"
 
+#: The breadcrumb's own text size. One pixel under the app font, because the
+#: macOS style drew buttons with a smaller control font and that is what the
+#: reference screenshots show.
+CRUMB_PX = 12
+
+#: Set on each breadcrumb link: "current" for the folder being shown,
+#: "link" for an ancestor you can click back to. Replaces a per-widget
+#: stylesheet that carried a hardcoded light-mode blue.
+CRUMB = "crumb"
+
 #: Set on the three view-mode buttons so the stylesheet can fuse them into
 #: one segmented control the way the macOS style draws them: square inner
 #: corners, rounded outer ones, and a single shared border down the middle.
@@ -169,6 +179,19 @@ QPushButton[flat="true"]:hover:!disabled {{
 QPushButton#aboutButton {{
     padding: 0;
     min-height: 0;
+}}
+
+/* Breadcrumbs. These are flat buttons dressed as text, so they inherit the
+   flat rules above and only add weight and colour. */
+QPushButton[{CRUMB}] {{
+    text-align: left;
+    padding: 2px 4px;
+}}
+QPushButton[{CRUMB}="current"] {{
+    color: palette(text);
+}}
+QPushButton[{CRUMB}="link"] {{
+    color: {accent};
 }}
 
 /* The three view-mode buttons read as one control. */

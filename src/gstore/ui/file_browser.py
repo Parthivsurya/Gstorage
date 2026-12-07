@@ -14,7 +14,7 @@ from collections import deque
 from pathlib import Path
 
 from PySide6.QtCore import QSize, Qt, Signal
-from PySide6.QtGui import QFontMetrics, QIcon, QPixmap
+from PySide6.QtGui import QFont, QFontMetrics, QIcon, QPixmap
 from PySide6.QtWidgets import (
     QButtonGroup,
     QDialog,
@@ -402,10 +402,17 @@ class FileBrowser(QWidget):
         button.setCursor(Qt.CursorShape.PointingHandCursor)
         button.clicked.connect(lambda _=False, fid=folder_id: self.navigate_to(fid))
         is_current = folder_id == self.current_parent_id
-        button.setStyleSheet(
-            "text-align: left; border: none; padding: 2px 4px;"
-            + ("font-weight: 600;" if is_current else "color: #6aa0ff;")
-        )
+        button.setProperty(theme.CRUMB, "current" if is_current else "link")
+        if is_current:
+            # Size and weight go through QFont, not QSS. The macOS style drew
+            # push buttons with its own smaller control font and largely
+            # ignored the stylesheet's font-weight, so under Fusion -- which
+            # honours both -- the crumb came out noticeably bigger and heavier
+            # than the reference. These put it back.
+            font = button.font()
+            font.setPixelSize(theme.CRUMB_PX)
+            font.setWeight(QFont.Weight.DemiBold)
+            button.setFont(font)
         self.breadcrumb.addWidget(button)
 
     def _render_entries(self) -> None:
