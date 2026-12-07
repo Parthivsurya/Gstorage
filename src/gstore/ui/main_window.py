@@ -34,6 +34,7 @@ from gstore.ui.backup_worker import BackupWorker
 from gstore.ui.install_count_worker import InstallCountWorker
 from gstore.ui.file_browser import FileBrowser
 from gstore.ui.storage_panel import StoragePanel
+from gstore.ui.tour import TourOverlay
 from gstore.ui.update_download_worker import UpdateDownloadWorker
 from gstore.ui.update_progress_dialog import UpdateProgressDialog
 from gstore.ui.update_worker import UpdateWorker
@@ -97,9 +98,50 @@ class MainWindow(QMainWindow):
         self._pending_release = None
         self._backup_worker: BackupWorker | None = None
         self._install_count_worker: InstallCountWorker | None = None
+        self._tour: TourOverlay | None = None
         self._start_update_check()
         self._start_backups()
         self._start_install_count()
+        # After the event loop has laid the panels out: a tour that runs from
+        # here points at widgets that do not have their geometry yet.
+        QTimer.singleShot(self.TOUR_DELAY_MS, self._maybe_start_tour)
+
+    # -- the guided tour -------------------------------------------------------
+
+    #: Long enough for the first layout, short enough that the window is not
+    #: sitting there looking inert while someone wonders what to press.
+    TOUR_DELAY_MS = 400
+
+    def _maybe_start_tour(self) -> None:
+        """Run the tour on a first launch, and never again by itself."""
+        if config.tour_seen():
+            return
+        self.start_tour()
+
+    def start_tour(self) -> None:
+        """Show the tour now, whether or not it has been seen before."""
+        if self._tour is not None:
+            return
+        tour = TourOverlay(self)
+        tour.finished.connect(self._on_tour_finished)
+        self._tour = tour
+        tour.start()
+
+    def _on_tour_finished(self, completed: bool) -> None:
+        # Skipping counts. Someone who dismissed it does not want it again
+        # every launch, and the About dialog can bring it back.
+        self._tour = None
+        try:
+            config.set_tour_seen(True)
+        except OSError as exc:  # a read-only app-data dir must not crash the app
+            log.warning("could not record that the tour was seen: %s", exc)
+        log.info("guided tour %s", "completed" if completed else "skipped")
+
+    def resizeEvent(self, event) -> None:
+        """Keep the tour overlay on top of the window it is describing."""
+        super().resizeEvent(event)
+        if self._tour is not None:
+            self._tour.setGeometry(self.rect())
 
     # -- automatic index backups ----------------------------------------------
     #

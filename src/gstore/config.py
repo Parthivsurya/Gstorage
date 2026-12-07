@@ -180,6 +180,26 @@ def skip_version(version: str) -> None:
 # in again. On by default, because the people most likely to lose an index
 # are the least likely to have turned a backup on. Switching either off
 # leaves a marker file here, like the update check.
+# The guided tour runs once, on the first launch after installing. The marker
+# records that it has been seen rather than that it is switched off: a fresh
+# install has no marker and gets the tour, and deleting this file is how you
+# ask for it again from outside the app.
+TOUR_FLAG_FILENAME = "tour.seen"
+
+
+def tour_seen() -> bool:
+    """Whether this installation has already been shown the guided tour."""
+    return (data_dir() / TOUR_FLAG_FILENAME).exists()
+
+
+def set_tour_seen(seen: bool) -> None:
+    flag = data_dir() / TOUR_FLAG_FILENAME
+    if seen:
+        flag.touch()
+    else:
+        flag.unlink(missing_ok=True)
+
+
 INDEX_BACKUP_FLAG_FILENAME = "index_backup.disabled"
 DRIVE_BACKUP_FLAG_FILENAME = "drive_index_backup.disabled"
 

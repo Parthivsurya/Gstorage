@@ -132,7 +132,15 @@ class AboutDialog(QDialog):
         close = QPushButton("Close")
         close.setDefault(True)
         close.clicked.connect(self.accept)
+
+        # The tour runs itself once, on a first launch. This is the only way
+        # back to it, so it lives next to the version it explains rather than
+        # in a menu nobody opens.
+        self.tour_button = QPushButton("Show the tour")
+        self.tour_button.clicked.connect(self._on_tour)
+
         buttons = QHBoxLayout()
+        buttons.addWidget(self.tour_button)
         buttons.addStretch()
         buttons.addWidget(close)
 
@@ -146,3 +154,15 @@ class AboutDialog(QDialog):
         layout.addLayout(buttons)
         self.setLayout(layout)
         self.setMinimumWidth(520)
+
+    def _on_tour(self) -> None:
+        """Close, then hand back to the window that owns the tour.
+
+        The overlay covers the main window, so this dialog has to be out of
+        the way before it starts, or the tour is explained to a dialog.
+        """
+        window = self.parent()
+        self.accept()
+        start = getattr(window, "start_tour", None)
+        if start is not None:
+            start()
