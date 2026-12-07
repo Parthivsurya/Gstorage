@@ -69,8 +69,7 @@ STEPS: tuple[Step, ...] = (
         None,
         "Welcome to Gstore",
         "Gstore pools the free space across all your Google accounts into "
-        "one drive. Each account comes with 15 GB, so three of them is "
-        "45 GB — one folder tree, one file list, one total. Gstore keeps "
+        "one drive — one folder tree, one file list, one total. It keeps "
         "track of which account everything lives on, so you never have to.",
     ),
     Step(
